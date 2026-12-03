@@ -44,6 +44,6 @@ En yeni oturum en üstte yer alır.
 - Klasör yapısının belirlenmesi (örn. `backend/`, `web/`, `mobile/`, `docker/`).
 - Veritabanı şemasının (varlıklar: Çiftçi, Süt kaydı, Yem/Gübre/İlaç siparişi, Su rezervasyonu, Makine talebi, Alışveriş/Borç, Depo stoğu, Sözleşme/Fiyat geçmişi, Dönem tanımları) taslağı.
 - İzin tabanlı rol modelinin detaylandırılması.
-- Aylık hak ediş hesaplamasının kurallarının netleştirilmesi (eksi bakiye devri, borç kesintisi sırası).
+- Aylık hakediş hesaplamasının kurallarının netleştirilmesi (eksi bakiye devri, borç kesintisi sırası).
 - Netleşmemiş sorular: alışveriş merkezinde ürün açıklamasının kaç ay sonra silineceği.
 - Su için ertelenen sorular (acil değil, su rezervasyonu kodlanırken kodun o anki durumuna göre karar verilecek): Çiftçi başvururken tercih ettiği gün/saat aralığını belirtebilecek mi? Havuz takvimi kayınca etkilenen çiftçilere otomatik SMS gidecek mi?
