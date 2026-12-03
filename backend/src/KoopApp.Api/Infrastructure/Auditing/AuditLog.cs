@@ -35,4 +35,7 @@ public static class AuditActions
     public const string Created = "Created";
     public const string Updated = "Updated";
     public const string Deleted = "Deleted";
+
+    /// <summary>Üye Excel içe aktarma özeti (özel olay; bkz. IAuditEvents).</summary>
+    public const string MembersImported = "MembersImported";
 }

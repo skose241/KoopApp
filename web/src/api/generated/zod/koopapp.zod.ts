@@ -37,3 +37,141 @@ export const GetMyPermissionsResponse = zod.object({
   userId: zod.uuid(),
   permissions: zod.array(zod.string()),
 });
+
+export const GetMyMemberResponse = zod.object({
+  id: zod.uuid(),
+  memberCode: zod.string(),
+  fullName: zod.string(),
+  nationalIdMasked: zod.string().nullable(),
+  phoneNumber: zod.string().nullable(),
+  neighborhood: zod.string().nullable(),
+  accountStatus: zod.union([
+    zod.null(),
+    zod.union([
+      zod.literal('PendingActivation'),
+      zod.literal('Active'),
+      zod.literal(null),
+    ]),
+  ]),
+  isActive: zod.boolean().nullable(),
+});
+
+export const listMembersQueryPageDefault = 1;
+export const listMembersQueryPageSizeDefault = 20;
+
+export const ListMembersQueryParams = zod.object({
+  search: zod.string().optional(),
+  page: zod.int().default(listMembersQueryPageDefault),
+  pageSize: zod.int().default(listMembersQueryPageSizeDefault),
+});
+
+export const ListMembersResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.uuid(),
+      memberCode: zod.string(),
+      fullName: zod.string(),
+      nationalIdMasked: zod.string().nullable(),
+      phoneNumber: zod.string().nullable(),
+      neighborhood: zod.string().nullable(),
+      accountStatus: zod.union([
+        zod.null(),
+        zod.union([
+          zod.literal('PendingActivation'),
+          zod.literal('Active'),
+          zod.literal(null),
+        ]),
+      ]),
+      isActive: zod.boolean().nullable(),
+    }),
+  ),
+  page: zod.int(),
+  pageSize: zod.int(),
+  totalCount: zod.int(),
+});
+
+export const GetMemberParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const GetMemberResponse = zod.object({
+  id: zod.uuid(),
+  memberCode: zod.string(),
+  fullName: zod.string(),
+  nationalIdMasked: zod.string().nullable(),
+  phoneNumber: zod.string().nullable(),
+  neighborhood: zod.string().nullable(),
+  accountStatus: zod.union([
+    zod.null(),
+    zod.union([
+      zod.literal('PendingActivation'),
+      zod.literal('Active'),
+      zod.literal(null),
+    ]),
+  ]),
+  isActive: zod.boolean().nullable(),
+});
+
+export const PreviewMemberImportBody = zod
+  .object({
+    file: zod.instanceof(Blob),
+  })
+  .and(
+    zod.object({
+      openingBalancePeriod: zod.string(),
+    }),
+  );
+
+export const PreviewMemberImportResponse = zod.object({
+  applied: zod.boolean(),
+  openingBalancePeriod: zod.string(),
+  summary: zod.object({
+    totalRows: zod.int(),
+    create: zod.int(),
+    update: zod.int(),
+    unchanged: zod.int(),
+    error: zod.int(),
+    warningCount: zod.int(),
+  }),
+  rows: zod.array(
+    zod.object({
+      rowNumber: zod.int(),
+      memberCode: zod.string().nullable(),
+      status: zod.enum(['Create', 'Update', 'Unchanged', 'Error']),
+      errors: zod.array(zod.string()),
+      warnings: zod.array(zod.string()),
+    }),
+  ),
+});
+
+export const ImportMembersBody = zod
+  .object({
+    file: zod.instanceof(Blob),
+  })
+  .and(
+    zod.object({
+      openingBalancePeriod: zod.string(),
+    }),
+  );
+
+export const ImportMembersResponse = zod.object({
+  applied: zod.boolean(),
+  openingBalancePeriod: zod.string(),
+  summary: zod.object({
+    totalRows: zod.int(),
+    create: zod.int(),
+    update: zod.int(),
+    unchanged: zod.int(),
+    error: zod.int(),
+    warningCount: zod.int(),
+  }),
+  rows: zod.array(
+    zod.object({
+      rowNumber: zod.int(),
+      memberCode: zod.string().nullable(),
+      status: zod.enum(['Create', 'Update', 'Unchanged', 'Error']),
+      errors: zod.array(zod.string()),
+      warnings: zod.array(zod.string()),
+    }),
+  ),
+});

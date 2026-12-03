@@ -24,6 +24,13 @@
     <PackageReference Include="Scrutor" />
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="Scalar.AspNetCore" />
+    <PackageReference Include="ClosedXML" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Excel okuma/doğrulama sınıfları internal; birim testler doğrudan sınar. -->
+    <InternalsVisibleTo Include="KoopApp.Api.Tests" />
   </ItemGroup>
 
   <ItemGroup>

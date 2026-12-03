@@ -3,11 +3,15 @@ using KoopApp.Api.Common.Cqrs;
 using KoopApp.Api.Common.Errors;
 using KoopApp.Api.Features.Access;
 using KoopApp.Api.Features.Me;
+using KoopApp.Api.Features.Members;
+using KoopApp.Api.Features.Members.Import;
 using KoopApp.Api.Features.System;
 using KoopApp.Api.Identity;
 using KoopApp.Api.Infrastructure.Auditing;
 using KoopApp.Api.Infrastructure.Persistence;
+using KoopApp.Api.Infrastructure.Security;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.EntityFrameworkCore;
 using Scalar.AspNetCore;
 using Serilog;
@@ -18,6 +22,13 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddSerilog((services, loggerConfiguration) => loggerConfiguration
     .ReadFrom.Configuration(builder.Configuration)
     .ReadFrom.Services(services));
+
+// Hosted service'ler kayıt sırasıyla başlar; bu iki kayıt dosyanın EN BAŞINDA durmalı:
+//  * SecurityStartupCheck eksik yapılandırmada (ör. TC hash anahtarı) uygulamanın açılmasını engeller.
+//  * DatabaseInitializer (migration), Data Protection'ın anahtar okuma servisinden ÖNCE çalışmalı; Identity de Data Protection'ı
+//    kendiliğinden eklediği için sıra değişirse boş veritabanında DataProtectionKeys tablosu henüz yokken okuma hatası loglanır.
+builder.Services.AddHostedService<SecurityStartupCheck>();
+builder.Services.AddHostedService<DatabaseInitializer>();
 
 // Interceptor'lar DbContext ile aynı kapsamda (scope) oluşur: audit, isteğin kullanıcısını/"kimin adına" bilgisini görebilsin.
 builder.Services.AddScoped<AuditSaveChangesInterceptor>();
@@ -53,12 +64,30 @@ builder.Services.AddAuthentication(PlaceholderAuthenticationHandler.SchemeName)
     .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, PlaceholderAuthenticationHandler>(
         PlaceholderAuthenticationHandler.SchemeName, _ => { });
 
-builder.Services.AddHostedService<DatabaseInitializer>();
+// KVKK: TC şifreleme (Data Protection; anahtar halkası veritabanında kalıcı) ve arama hash'i.
+// DİKKAT: Data Protection anahtarları (tablo DataProtectionKeys) kaybolursa şifreli TC'ler ÇÖZÜLEMEZ; yedekleri bkz. backend/README.md.
+var dataProtection = builder.Services.AddDataProtection()
+    .SetApplicationName("KoopApp"); // anahtar halkası uygulama adına bağlı; değişirse mevcut şifreli veri okunamaz
+// Derleme sırasında OpenAPI üretilirken (GetDocument.Insider) veritabanı yoktur/kullanılmaz; anahtar okuma hatası loglarını önlemek için atlanır.
+if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
+{
+    dataProtection.PersistKeysToDbContext<KoopAppDbContext>();
+}
+builder.Services.AddOptions<NationalIdOptions>().BindConfiguration(NationalIdOptions.SectionName);
+builder.Services.AddOptions<MemberImportOptions>().BindConfiguration(MemberImportOptions.SectionName);
+builder.Services.AddSingleton<INationalIdProtector, NationalIdProtector>();
+builder.Services.AddScoped<IAuditEvents, AuditEvents>();
+builder.Services.AddScoped<MemberImportAnalyzer>();
 
 builder.Services.AddCqrs(typeof(Program).Assembly);
 
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
+
+// Sayılar yalnızca JSON sayısı olarak kabul/üretilir. Varsayılan (web) ayarı "12" gibi metin sayılarını da okur ve OpenAPI'de
+// tamsayıları "integer | string" gösterir; bu, Orval'in ürettiği istemci/zod tiplerini bozar.
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict);
 
 builder.Services.AddOpenApi();
 
@@ -87,6 +116,7 @@ app.UseAuthorization();
 app.MapSystemEndpoints();
 app.MapAccessEndpoints();
 app.MapMeEndpoints();
+app.MapMembersEndpoints();
 
 app.Run();
 

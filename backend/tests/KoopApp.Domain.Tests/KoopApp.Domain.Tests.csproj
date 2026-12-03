@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <IsPackable>false</IsPackable>
@@ -17,6 +17,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\KoopApp.Domain\KoopApp.Domain.csproj" />
+    <Compile Include="..\KoopApp.Api.Tests\Support\FakeNationalId.cs" Link="Support\FakeNationalId.cs" />
   </ItemGroup>
 
 </Project>

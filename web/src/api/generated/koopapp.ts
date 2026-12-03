@@ -4,22 +4,31 @@
  * KoopApp.Api | v1
  * OpenAPI spec version: 1.0.0
  */
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import type {
   DataTag,
   DefinedInitialDataOptions,
   DefinedUseQueryResult,
+  MutationFunction,
   QueryClient,
   QueryFunction,
   QueryKey,
   UndefinedInitialDataOptions,
+  UseMutationOptions,
+  UseMutationResult,
   UseQueryOptions,
   UseQueryResult,
 } from '@tanstack/react-query';
 
 import type {
+  ImportMembersBody,
+  ListMembersParams,
+  MemberDto,
+  MemberImportReport,
   MyPermissionsResponse,
+  PagedResultOfMemberDto,
   PermissionResponse,
+  PreviewMemberImportBody,
   RoleResponse,
   SystemStatusResponse,
 } from './model';
@@ -688,3 +697,770 @@ export function useGetMyPermissions<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export type getMyMemberResponse200 = {
+  data: MemberDto;
+  status: 200;
+};
+
+export type getMyMemberResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getMyMemberResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getMyMemberResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type getMyMemberResponseSuccess = getMyMemberResponse200 & {
+  headers: Headers;
+};
+export type getMyMemberResponseError = (
+  getMyMemberResponse401 | getMyMemberResponse403 | getMyMemberResponse404
+) & {
+  headers: Headers;
+};
+
+export type getMyMemberResponse =
+  getMyMemberResponseSuccess | getMyMemberResponseError;
+
+export const getGetMyMemberUrl = () => {
+  return `/api/members/me`;
+};
+
+export const getMyMember = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMyMemberResponse> => {
+  return customFetch<getMyMemberResponse>(getGetMyMemberUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetMyMemberQueryKey = () => {
+  return [`/api/members/me`] as const;
+};
+
+export const getGetMyMemberQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyMember>>,
+  TError = void,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof getMyMember>>, TError, TData>
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyMemberQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyMember>>> = ({
+    signal,
+  }) => getMyMember({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyMember>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetMyMemberQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMyMember>>
+>;
+export type GetMyMemberQueryError = void;
+
+export function useGetMyMember<
+  TData = Awaited<ReturnType<typeof getMyMember>>,
+  TError = void,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyMember>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyMember>>,
+          TError,
+          Awaited<ReturnType<typeof getMyMember>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetMyMember<
+  TData = Awaited<ReturnType<typeof getMyMember>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyMember>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyMember>>,
+          TError,
+          Awaited<ReturnType<typeof getMyMember>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetMyMember<
+  TData = Awaited<ReturnType<typeof getMyMember>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyMember>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetMyMember<
+  TData = Awaited<ReturnType<typeof getMyMember>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyMember>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetMyMemberQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type listMembersResponse200 = {
+  data: PagedResultOfMemberDto;
+  status: 200;
+};
+
+export type listMembersResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type listMembersResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type listMembersResponseSuccess = listMembersResponse200 & {
+  headers: Headers;
+};
+export type listMembersResponseError = (
+  listMembersResponse401 | listMembersResponse403
+) & {
+  headers: Headers;
+};
+
+export type listMembersResponse =
+  listMembersResponseSuccess | listMembersResponseError;
+
+export const getListMembersUrl = (params?: ListMembersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/members?${stringifiedParams}`
+    : `/api/members`;
+};
+
+export const listMembers = async (
+  params?: ListMembersParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listMembersResponse> => {
+  return customFetch<listMembersResponse>(getListMembersUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListMembersQueryKey = (params?: ListMembersParams) => {
+  return [`/api/members`, ...(params ? [params] : [])] as const;
+};
+
+export const getListMembersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMembers>>,
+  TError = void,
+>(
+  params?: ListMembersParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMembersQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listMembers>>> = ({
+    signal,
+  }) => listMembers(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMembers>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListMembersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMembers>>
+>;
+export type ListMembersQueryError = void;
+
+export function useListMembers<
+  TData = Awaited<ReturnType<typeof listMembers>>,
+  TError = void,
+>(
+  params: undefined | ListMembersParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMembers>>,
+          TError,
+          Awaited<ReturnType<typeof listMembers>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useListMembers<
+  TData = Awaited<ReturnType<typeof listMembers>>,
+  TError = void,
+>(
+  params?: ListMembersParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMembers>>,
+          TError,
+          Awaited<ReturnType<typeof listMembers>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useListMembers<
+  TData = Awaited<ReturnType<typeof listMembers>>,
+  TError = void,
+>(
+  params?: ListMembersParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useListMembers<
+  TData = Awaited<ReturnType<typeof listMembers>>,
+  TError = void,
+>(
+  params?: ListMembersParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listMembers>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getListMembersQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type getMemberResponse200 = {
+  data: MemberDto;
+  status: 200;
+};
+
+export type getMemberResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getMemberResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getMemberResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type getMemberResponseSuccess = getMemberResponse200 & {
+  headers: Headers;
+};
+export type getMemberResponseError = (
+  getMemberResponse401 | getMemberResponse403 | getMemberResponse404
+) & {
+  headers: Headers;
+};
+
+export type getMemberResponse =
+  getMemberResponseSuccess | getMemberResponseError;
+
+export const getGetMemberUrl = (id: string) => {
+  return `/api/members/${id}`;
+};
+
+export const getMember = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMemberResponse> => {
+  return customFetch<getMemberResponse>(getGetMemberUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetMemberQueryKey = (id: string) => {
+  return [`/api/members/${id}`] as const;
+};
+
+export const getGetMemberQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMember>>,
+  TError = void,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMember>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMemberQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMember>>> = ({
+    signal,
+  }) => getMember(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getMember>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetMemberQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMember>>
+>;
+export type GetMemberQueryError = void;
+
+export function useGetMember<
+  TData = Awaited<ReturnType<typeof getMember>>,
+  TError = void,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMember>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMember>>,
+          TError,
+          Awaited<ReturnType<typeof getMember>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetMember<
+  TData = Awaited<ReturnType<typeof getMember>>,
+  TError = void,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMember>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMember>>,
+          TError,
+          Awaited<ReturnType<typeof getMember>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetMember<
+  TData = Awaited<ReturnType<typeof getMember>>,
+  TError = void,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMember>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+export function useGetMember<
+  TData = Awaited<ReturnType<typeof getMember>>,
+  TError = void,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMember>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetMemberQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type previewMemberImportResponse200 = {
+  data: MemberImportReport;
+  status: 200;
+};
+
+export type previewMemberImportResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type previewMemberImportResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type previewMemberImportResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type previewMemberImportResponseSuccess =
+  previewMemberImportResponse200 & {
+    headers: Headers;
+  };
+export type previewMemberImportResponseError = (
+  | previewMemberImportResponse400
+  | previewMemberImportResponse401
+  | previewMemberImportResponse403
+) & {
+  headers: Headers;
+};
+
+export type previewMemberImportResponse =
+  previewMemberImportResponseSuccess | previewMemberImportResponseError;
+
+export const getPreviewMemberImportUrl = () => {
+  return `/api/members/import/preview`;
+};
+
+export const previewMemberImport = async (
+  previewMemberImportBody: PreviewMemberImportBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<previewMemberImportResponse> => {
+  const formData = new FormData();
+  if (previewMemberImportBody.file !== undefined) {
+    formData.append(`file`, previewMemberImportBody.file);
+  }
+
+  if (previewMemberImportBody.openingBalancePeriod !== undefined) {
+    formData.append(
+      `openingBalancePeriod`,
+      previewMemberImportBody.openingBalancePeriod,
+    );
+  }
+
+  return customFetch<previewMemberImportResponse>(getPreviewMemberImportUrl(), {
+    ...options,
+    method: 'POST',
+    body: formData,
+  });
+};
+
+export const getPreviewMemberImportMutationKey = () =>
+  ['previewMemberImport'] as const;
+
+export const getPreviewMemberImportMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewMemberImport>>,
+    TError,
+    PreviewMemberImportMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewMemberImport>>,
+  TError,
+  PreviewMemberImportMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPreviewMemberImportMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewMemberImport>>,
+    PreviewMemberImportMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return previewMemberImport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PreviewMemberImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewMemberImport>>
+>;
+export type PreviewMemberImportMutationBody = PreviewMemberImportBody;
+export type PreviewMemberImportMutationError = void;
+export type PreviewMemberImportMutationVariables = {
+  data: PreviewMemberImportBody;
+};
+
+export const usePreviewMemberImport = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof previewMemberImport>>,
+      TError,
+      PreviewMemberImportMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof previewMemberImport>>,
+  TError,
+  PreviewMemberImportMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getPreviewMemberImportMutationOptions(options),
+    queryClient,
+  );
+};
+
+export type importMembersResponse200 = {
+  data: MemberImportReport;
+  status: 200;
+};
+
+export type importMembersResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type importMembersResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type importMembersResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type importMembersResponseSuccess = importMembersResponse200 & {
+  headers: Headers;
+};
+export type importMembersResponseError = (
+  importMembersResponse400 | importMembersResponse401 | importMembersResponse403
+) & {
+  headers: Headers;
+};
+
+export type importMembersResponse =
+  importMembersResponseSuccess | importMembersResponseError;
+
+export const getImportMembersUrl = () => {
+  return `/api/members/import`;
+};
+
+export const importMembers = async (
+  importMembersBody: ImportMembersBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<importMembersResponse> => {
+  const formData = new FormData();
+  if (importMembersBody.file !== undefined) {
+    formData.append(`file`, importMembersBody.file);
+  }
+
+  if (importMembersBody.openingBalancePeriod !== undefined) {
+    formData.append(
+      `openingBalancePeriod`,
+      importMembersBody.openingBalancePeriod,
+    );
+  }
+
+  return customFetch<importMembersResponse>(getImportMembersUrl(), {
+    ...options,
+    method: 'POST',
+    body: formData,
+  });
+};
+
+export const getImportMembersMutationKey = () => ['importMembers'] as const;
+
+export const getImportMembersMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importMembers>>,
+    TError,
+    ImportMembersMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof importMembers>>,
+  TError,
+  ImportMembersMutationVariables,
+  TContext
+> => {
+  const mutationKey = getImportMembersMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof importMembers>>,
+    ImportMembersMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return importMembers(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ImportMembersMutationResult = NonNullable<
+  Awaited<ReturnType<typeof importMembers>>
+>;
+export type ImportMembersMutationBody = ImportMembersBody;
+export type ImportMembersMutationError = void;
+export type ImportMembersMutationVariables = { data: ImportMembersBody };
+
+export const useImportMembers = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof importMembers>>,
+      TError,
+      ImportMembersMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof importMembers>>,
+  TError,
+  ImportMembersMutationVariables,
+  TContext
+> => {
+  return useMutation(getImportMembersMutationOptions(options), queryClient);
+};

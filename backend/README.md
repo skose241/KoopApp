@@ -55,6 +55,7 @@ backend/
     KoopApp.Api/
       Common/Cqrs/           handler arayüzleri, doğrulama decorator'ı, Scrutor kaydı
       Common/Errors/         global hata yönetimi (ProblemDetails)
+      Features/Members/      üye varlığı, Excel içe aktarma, üye uç noktaları
       Features/<Özellik>/    dikey dilimler: sorgu/komut + handler + validator + endpoint
       Authorization/         izin kataloğu, roller, yetkilendirme altyapısı, ICurrentUser
       Identity/              ApplicationUser, ApplicationRole
@@ -127,11 +128,76 @@ Handler içinde kontrol gerekirse (ör. "kendi kaydı mı yoksa tümü mü"): `I
   yalnızca değişen alanlar). Varlık kendi kategorisini (`Technical` / `Financial`) `AuditCategory` özelliğiyle belirtir.
 * Identity'nin rol izin (role claim) ve kullanıcı-rol kayıtları da Technical olarak yazılır.
 * Hassas alanlar yazılmaz: `PasswordHash`, `SecurityStamp`, `ConcurrencyStamp` otomatik hariçtir; kendi alanlarınız için
-  `[AuditIgnore]` kullanın (ör. TC no eklendiğinde zorunlu).
+  `[AuditIgnore]` kullanın (TC no alanları böyle işaretlidir).
 * Denetlenen varlığın birincil anahtarı istemcide üretilen `Guid` olmalıdır (kayıt, SaveChanges'ten önce anahtarı bilmek ister).
 * **Değiştirilemez:** `AuditLogs` üzerinde UPDATE/DELETE/TRUNCATE bir PostgreSQL tetikleyicisiyle reddedilir (migration'da).
   Kodda audit'i güncelleyen/silen bir yol yoktur ve eklenmemelidir. Not: tablo sahibi tetikleyiciyi kaldırabilir; production'da
   uygulama kullanıcısını tablo sahibi yapmayın (ayrı migration kullanıcısı kullanın).
+
+## Üyeler ve TC kimlik no (KVKK)
+
+* `Member` (üye = çiftçi) kaydı `Features/Members` altındadır; giriş hesabı (`ApplicationUser`) ile 1:1 bağlıdır.
+  Hesabın `AccountStatus` değeri (`PendingActivation` / `Active`) **`IsActive`'den ayrıdır**: `IsActive` kooperatifin hesabı
+  pasifleştirmesi, `AccountStatus` kişinin ilk girişte OTP ile şifresini belirleyip belirlemediğidir.
+* **TC kimlik no veritabanında açık metin olarak tutulmaz.** İki alan vardır: `NationalIdEncrypted` (ASP.NET Core Data Protection
+  ile şifreli) ve `NationalIdHash` (arama/benzersizlik için **HMAC-SHA256** + gizli anahtar; düz SHA değil, çünkü TC uzayı küçüktür ve
+  tuzsuz hash kaba kuvvetle çözülür). İkisi de audit'e yazılmaz (`[AuditIgnore]`). API yanıtlarında yalnızca maskeli hali
+  gelir (`104******12`); loglara ve hata mesajlarına açık TC yazılmaz. Kod: `Infrastructure/Security/INationalIdProtector`.
+* **ANAHTAR YÖNETİMİ — DİKKAT:**
+  * **DATA PROTECTION ANAHTARLARI KAYBOLURSA ŞİFRELİ TC'LER BİR DAHA ÇÖZÜLEMEZ.** Anahtarlar `DataProtectionKeys` tablosunda
+    saklanır; veritabanı yedeği bu tabloyu **mutlaka** içermeli ve yedek, geri yükleme açısından düzenli denenmelidir.
+    `SetApplicationName("KoopApp")` ve `NationalIdProtector` içindeki amaç dizgesi (`KoopApp.Member.NationalId.v1`) **değiştirilmemelidir**.
+  * Anahtarlar tabloda şifrelenmeden durur (yani veritabanı sızarsa TC'ler çözülebilir). Production öncesi anahtar halkasının bir
+    sertifikayla korunması (`ProtectKeysWithCertificate`) ve anahtarların veritabanı yedeğinden ayrı da yedeklenmesi değerlendirilmelidir.
+  * **`NationalId:HashKey`** (en az 32 karakter) kaybolur ya da değişirse mevcut TC'lerin arama hash'leri eşleşmez (üye bulunamaz,
+    yinelenen TC kontrolü çalışmaz); kaybolursa hash'ler şifreli TC'den yeniden hesaplanabilir ama bu bir bakım işidir.
+    Production'da **ortam değişkeniyle** verilir: `NationalId__HashKey=...`. Boş ya da kısaysa **uygulama açılmaz**.
+    `appsettings.Development.json`'daki değer yalnızca geliştirmeye aittir.
+
+### Excel'den üye içe aktarma
+
+İki adım, aynı girdi (`multipart/form-data`: `file` = .xlsx, `openingBalancePeriod` = `yyyy-MM`, ör. `2026-11`):
+
+| Uç | Ne yapar | İzin |
+| --- | --- | --- |
+| `POST /api/members/import/preview` | Hiçbir şey yazmaz; satır satır `Create` / `Update` / `Unchanged` / `Error` + Türkçe hata/uyarı + özet sayılar döner | `Members.Records.Import` |
+| `POST /api/members/import` | Aynı analizi yapar; **tek satırda bile hata varsa hiçbir şey yazılmaz** (hepsi ya da hiçbiri, tek transaction), aynı rapor `applied: false` ile döner | `Members.Records.Import` |
+
+* **Sayfa:** adı `Ciftci_Uye_Listesi` olan sayfa; yoksa zorunlu başlıkların hepsini içeren ilk sayfa. **Başlık satırı içerikten bulunur**
+  (ilk 30 satırda; üstte başlık/not satırları olabilir). Sütunlar **başlık metnine** göre eşlenir (sıra önemsiz; büyük/küçük harf,
+  boşluk ve Türkçe karakter farkı yok sayılır):
+
+  | Başlık | Zorunlu | Kural |
+  | --- | --- | --- |
+  | Üye Kodu | evet | `AAA-123` biçimi (2-6 harf, tire, 1-6 rakam); eşleştirme anahtarı |
+  | TC Kimlik No | evet | 11 hane, rakam, ilk hane 0 değil, 10./11. hane kontrol algoritması |
+  | Adı Soyadı | evet | boş olamaz |
+  | Cep Telefonu | evet | Türkiye cep numarası (`05xx…`, `5xx…`, `+905xx…`); `+905xxxxxxxxx`'e çevrilir |
+  | Önceki Dönem Devir Borcu (₺) | evet | sayı ve ≥ 0, en fazla 2 ondalık, boş = 0; metin ise binlik ayırıcı kabul edilmez (yanlış okumak yerine hata) |
+  | Mahalle / Mevki | hayır | |
+  | Hesap Durumu | — | **yok sayılır** (her üye `PendingActivation` başlar) |
+
+* Dosya içinde tekrar eden üye kodu / TC / telefon hatadır; tamamen boş satırlar atlanır.
+* **Tekrar yükleme güvenlidir (idempotent):** üye kodu eşleştirme anahtarıdır. Ad/telefon/mahalle farklıysa `Update`, aynıysa `Unchanged`.
+  Var olan üyenin TC'si dosyada farklıysa **hata** (kimlik sessizce değişmez). Başka üye koduna ait TC veya telefon hatadır.
+  **Açılış bakiyesi yalnızca üye ilk oluşturulurken yazılır**; sonraki yüklemelerde farklıysa değişmez, uyarı verilir.
+  `openingBalancePeriod`, bu bakiyenin düşüleceği ilk hakediş ayıdır; Faz 3 hakedişi bunu "önceki aydan devir" olarak kullanır.
+* Her yeni üye için şifresiz bir kullanıcı (kullanıcı adı = üye kodu, `AccountStatus = PendingActivation`) ve `Farmer` rolü oluşturulur.
+  Giriş/OTP akışı sonraki işte gelecek.
+* Sınırlar: yalnızca `.xlsx`, en fazla 5 MB, en fazla 5.000 satır. Dosya düzeyindeki sorunlar (okunamayan dosya, eksik başlık, çok satır) `400`.
+* **Senkron çalışır** (üye listesi küçüktür). Hangfire, büyük geçmiş veri aktarımı (süt kayıtları vb.) için sonraya bırakıldı.
+* Audit: üyeler/kullanıcılar/açılış bakiyeleri normal audit kaydı alır (kim yaptı dahil; açılış bakiyesi **Financial**); ayrıca özet
+  için özel olay `MembersImported` (yalnızca sayılar) yazılır. Özel olay yazmak için `IAuditEvents.Record(...)` kullanılır.
+* **Geliştirme bayrağı** `MemberImport:ValidateNationalIdChecksum`: `appsettings.json`'da `true`; `appsettings.Development.json`'da `false`,
+  çünkü örnek veri algoritmaya uymayan sahte TC içerir. `false` iken kontrol hanesi hatası **uyarı** olur ve satır alınır; 11 hane/rakam
+  hataları her zaman hatadır. **Production'da `false` ise uygulama açılmaz.**
+
+### Üye uç noktaları
+
+* `GET /api/members?search=&page=&pageSize=` ve `GET /api/members/{id}`: `Members.Records.View.All` varsa tam görünüm (TC maskeli, telefon,
+  mahalle, hesap durumu, aktiflik); yalnızca `Members.Records.View.Basic` varsa sadece `id`, `memberCode`, `fullName` (kasiyer TC/telefon görmez);
+  ikisi de yoksa `403`. Diğer alanlar basit görünümde JSON'a hiç yazılmaz.
+* `GET /api/members/me` (`Members.Records.View.Own`): kendi üye kaydı; üye kaydı yoksa `404`.
 
 ## Veritabanı ve migration
 

@@ -36,6 +36,22 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
             return true;
         }
 
+        if (exception is BadRequestException badRequest)
+        {
+            httpContext.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await httpContext.Response.WriteAsJsonAsync(
+                new ProblemDetails
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Geçersiz istek",
+                    Detail = badRequest.Message,
+                },
+                options: null,
+                contentType: ProblemJsonContentType,
+                cancellationToken: cancellationToken);
+            return true;
+        }
+
         // Beklenmeyen hata: ayrıntı yalnızca log'a yazılır, istemciye iç bilgi sızdırılmaz.
         logger.LogError(exception, "Yakalanmamış hata: {Path}", httpContext.Request.Path);
 

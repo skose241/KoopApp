@@ -1,14 +1,21 @@
+using KoopApp.Api.Features.Members;
 using KoopApp.Api.Identity;
 using KoopApp.Api.Infrastructure.Auditing;
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace KoopApp.Api.Infrastructure.Persistence;
 
 public class KoopAppDbContext(DbContextOptions<KoopAppDbContext> options)
-    : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>(options)
+    : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>(options), IDataProtectionKeyContext
 {
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Member> Members => Set<Member>();
+    public DbSet<MemberOpeningBalance> MemberOpeningBalances => Set<MemberOpeningBalance>();
+
+    /// <summary>Data Protection anahtar halkası. DİKKAT: bu tablo kaybolursa şifreli TC'ler çözülemez (bkz. backend/README.md).</summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -31,6 +38,8 @@ public class KoopAppDbContext(DbContextOptions<KoopAppDbContext> options)
 
         modelBuilder.Entity<ApplicationRole>().Property(r => r.DisplayName).HasMaxLength(100);
         modelBuilder.Entity<ApplicationUser>().Property(u => u.FullName).HasMaxLength(200);
+        // Metin olarak saklanır (okunaklı); enum sırası değişse de veri bozulmaz.
+        modelBuilder.Entity<ApplicationUser>().Property(u => u.AccountStatus).HasConversion<string>().HasMaxLength(32);
 
         // Varlık yapılandırmaları ayrı IEntityTypeConfiguration sınıflarında tutulup buradan toplu uygulanır.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(KoopAppDbContext).Assembly);

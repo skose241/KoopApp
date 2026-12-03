@@ -27,7 +27,10 @@ public sealed class DatabaseFixture : IAsyncLifetime
 {
     public const string EnvironmentVariable = "KOOPAPP_TEST_DB";
 
+    public const string TestHashKey = "yalnizca-test-icin-hash-anahtari-0123456789abcdef";
+
     private WebApplicationFactory<Program>? _factory;
+    private readonly List<WebApplicationFactory<Program>> _extraFactories = [];
 
     public string ConnectionString { get; private set; } = string.Empty;
 
@@ -67,6 +70,8 @@ public sealed class DatabaseFixture : IAsyncLifetime
             [
                 new("ConnectionStrings:Default", ConnectionString),
                 new("Database:MigrateOnStartup", "true"),
+                // Test ortamı appsettings.Development.json'u yüklemez; TC hash anahtarı burada (yalnızca test) verilir.
+                new("NationalId:HashKey", TestHashKey),
             ]));
             builder.ConfigureServices(services => services.UseTestAuthentication());
         });
@@ -76,6 +81,19 @@ public sealed class DatabaseFixture : IAsyncLifetime
     public HttpClient CreateClient(Guid? userId = null)
     {
         var client = _factory!.CreateClient();
+        return userId is { } id ? client.AsUser(id) : client;
+    }
+
+    /// <summary>
+    /// Aynı veritabanını kullanan, ancak yapılandırması değiştirilmiş ayrı bir sunucudan istemci üretir
+    /// (ör. MemberImport:ValidateNationalIdChecksum=false).
+    /// </summary>
+    public HttpClient CreateClientWithConfiguration(IEnumerable<KeyValuePair<string, string?>> overrides, Guid? userId = null)
+    {
+        var factory = _factory!.WithWebHostBuilder(builder =>
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(overrides)));
+        _extraFactories.Add(factory);
+        var client = factory.CreateClient();
         return userId is { } id ? client.AsUser(id) : client;
     }
 
@@ -120,6 +138,11 @@ public sealed class DatabaseFixture : IAsyncLifetime
 
     public Task DisposeAsync()
     {
+        foreach (var extra in _extraFactories)
+        {
+            extra.Dispose();
+        }
+
         _factory?.Dispose();
         return Task.CompletedTask;
     }
