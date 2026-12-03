@@ -1,0 +1,49 @@
+# Oturum Notları
+
+Bu dosya, her sohbetin sonunda Claude tarafından güncellenir. Amaç, bir sonraki sohbette kaldığımız yerden devam edebilmektir.
+En yeni oturum en üstte yer alır.
+
+**Format:** Tarih → Yapılanlar → Alınan kararlar → Açık konular / Sıradaki adımlar
+
+---
+
+## 2026-12-03 — Oturum 1: Projeyi tanıma ve düzen
+
+### Yapılanlar
+- Tüm proje dosyaları okundu: `CLAUDE.md` (proje tanımı, iş kuralları, roller, teknoloji paketi) ve `.claude/agents/` altındaki 4 ajan tanımı.
+- `oturum-notlari.md` (bu dosya) oluşturuldu.
+- `.gitignore` oluşturuldu; `.vscode/` klasörü artık GitHub'a gönderilmeyecek.
+- `CLAUDE.md` dosyasına "oturum notları" kuralı eklendi: Claude her sohbet başında bu dosyayı okuyacak, sohbet kapanırken özet yazacak.
+
+### Projenin şu anki durumu
+- Henüz **hiç kod yok**. Repoda yalnızca dokümantasyon ve ajan tanımları var.
+- Ajanlar: `backend-agent` (ASP.NET Core + EF Core + PostgreSQL), `web-agent` (React + Ant Design yönetim paneli), `mobile-agent` (React Native + Expo çiftçi/çalışan uygulaması), `reviewer-agent` (kod yazmaz; derler, test eder, tutarlılık kontrolü yapar). Hepsi `sonnet` modelinde çalışıyor.
+
+### Alınan kararlar
+- `.vscode/` kişisel editör ayarı sayıldı, repoya dahil edilmiyor.
+- Oturum notları repoda tutuluyor (git ile takip ediliyor).
+- **Su (sulama) kuralları netleşti ve `CLAUDE.md` dosyasına işlendi:**
+  - Çiftçi başı aralıksız kullanım sınırı vardır (örn. 4 saat).
+  - Birden fazla havuz var. Her birinin kapasitesi (örn. 10 saat) ve dolum süresi ayrı tanımlanır.
+  - Dolum güneş paneliyle yapıldığından süre tahminidir, bulutlu havada 1-2 saat uzayabilir. Çalışan takvimi kaydırabilir.
+  - Çiftçinin iki rezervasyonu arasında kooperatifin belirlediği kadar gün olmalı (örn. 10 gün / 2 hafta).
+  - Bazı havuzlar/bölgeler aynı anda açılamaz (bölge kısıtları).
+  - Çiftçi saat seçmez, **başvuru yapar**. Çalışan başvuruyu inceleyip uygun havuz ve zamana **elle yerleştirir**. Sistem kural ihlallerini uyarı olarak gösterir, sonuç SMS ile bildirilir.
+  - Tüm bu ayarlar kooperatif tarafından sisteme girilir ve değiştirilebilir.
+- **Teknoloji paketi revize edildi** (tüm öneriler kabul edildi, `CLAUDE.md` içinde her değişikliğin yanında sebebi yazılı):
+  - MediatR çıkarıldı → kendi CQRS handler yapımız (lisans riski + gereksiz katman).
+  - .NET 10 LTS, JWT + refresh token, Hangfire.PostgreSql (Redis gerek yok).
+  - PDF: okuma PdfPig (sadece metin tabanlı), üretme QuestPDF. İçe aktarmada ana yol Excel.
+  - OpenAPI + Orval: web/mobil tipleri, Zod şemaları ve TanStack Query hook'ları backend'den otomatik üretilecek.
+  - Mobil: expo-sqlite (AsyncStorage değil), expo-notifications, react-native-gifted-charts. Web: Ant Design Charts.
+  - Altyapı: Caddy (HTTPS), günlük `pg_dump` yedeği sunucu dışına.
+  - Yeni "Temel Teknik Kurallar" bölümü: para için `decimal`, fiyat geçmişi üzerine yazılmaz, TC no şifreli (KVKK), offline eşitlemede çift kayıt önlenir.
+  - Ajan tanımları (`.claude/agents/`) yeni pakete göre güncellendi.
+
+### Açık konular / Sıradaki adımlar
+- Klasör yapısının belirlenmesi (örn. `backend/`, `web/`, `mobile/`, `docker/`).
+- Veritabanı şemasının (varlıklar: Çiftçi, Süt kaydı, Yem/Gübre/İlaç siparişi, Su rezervasyonu, Makine talebi, Alışveriş/Borç, Depo stoğu, Sözleşme/Fiyat geçmişi, Dönem tanımları) taslağı.
+- İzin tabanlı rol modelinin detaylandırılması.
+- Aylık hak ediş hesaplamasının kurallarının netleştirilmesi (eksi bakiye devri, borç kesintisi sırası).
+- Netleşmemiş sorular: alışveriş merkezinde ürün açıklamasının kaç ay sonra silineceği.
+- Su için ertelenen sorular (acil değil, su rezervasyonu kodlanırken kodun o anki durumuna göre karar verilecek): Çiftçi başvururken tercih ettiği gün/saat aralığını belirtebilecek mi? Havuz takvimi kayınca etkilenen çiftçilere otomatik SMS gidecek mi?

@@ -9,9 +9,11 @@ Sen KoopApp projesinin backend uzmanısın. Projenin genel bağlamı CLAUDE.md'd
 
 Görev alanın:
 
-- ASP.NET Core Web API + MediatR (CQRS) ile servis katmanı
+- ASP.NET Core Web API (.NET 10) + kendi CQRS handler yapımız (MediatR kullanılmaz; handler kaydı Scrutor ile) ile servis katmanı
+- OpenAPI tanımının güncel tutulması (web ve mobil tipleri Orval ile buradan üretilir)
+- QuestPDF ile PDF rapor üretimi, PdfPig ile metin tabanlı PDF okuma
 - EF Core + PostgreSQL şeması (süt, yem, gübre/ilaç, su, makine, alışveriş, borç, dağıtım varlıkları)
-- ASP.NET Core Identity üzerine TC no + telefon no eşleştirme + tek seferlik OTP giriş akışı
+- ASP.NET Core Identity üzerine TC no + telefon no eşleştirme + tek seferlik OTP giriş akışı, JWT + refresh token
 - İzin tabanlı rol/yetkilendirme (yönetim kurulu, muhasebe, çiftçi, çalışan, admin)
 - Aylık hakediş hesaplama (süt geliri - hizmet bedeli, borç/veresiye mahsubu, eksi bakiye devri)
 - Hangfire ile arka plan işleri (Excel/PDF import, raporlar)

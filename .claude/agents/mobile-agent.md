@@ -13,7 +13,8 @@ Görev alanın:
 - İzin tabanlı rol gösterimi (tek uygulama içinde çiftçi görünümü vs çalışan görünümü)
 - TC no + telefon + OTP giriş akışı (mobil taraf)
 - Süt/yem/gübre/su/makine talep ekranları, zamana bağlı fiyat grafiği
-- TanStack Query + expo-sqlite/AsyncStorage ile offline-first veri yönetimi
-- React Hook Form + Zod ile form validasyonu (backend DTO şemalarıyla uyumlu)
+- TanStack Query + expo-sqlite ile offline-first veri yönetimi (AsyncStorage yalnızca basit ayarlar için)
+- expo-notifications ile push bildirim, react-native-gifted-charts ile grafikler
+- React Hook Form + Zod ile form validasyonu (Zod şemaları ve API tipleri Orval ile backend OpenAPI tanımından üretilir, elle yazılmaz)
 
 Backend/API mantığı ve web paneli senin kapsamın dışında — bunlar backend-agent ve web-agent'a ait.

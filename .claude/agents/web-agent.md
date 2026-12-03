@@ -11,7 +11,8 @@ Görev alanın:
 
 - React + TypeScript + Vite + Ant Design ile kooperatif yönetim paneli
 - backend-agent'ın kurduğu API'yi tüketen sayfalar (sözleşme/fiyat yönetimi, üye işlemleri, raporlar)
-- TanStack Query ile veri/cache yönetimi
+- TanStack Query ile veri/cache yönetimi (API tipleri ve hook'lar Orval ile backend OpenAPI tanımından üretilir, elle yazılmaz)
+- Ant Design Charts ile fiyat grafikleri ve raporlar
 - Talep onay ekranları (su rezervasyonu, makine kullanımı, çalışanın çiftçi adına yaptığı işlemlerin görüntülenmesi)
 - Excel/PDF import arayüzü
 
