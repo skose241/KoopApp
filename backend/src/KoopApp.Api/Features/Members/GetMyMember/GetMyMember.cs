@@ -18,9 +18,9 @@ public sealed class GetMyMemberHandler(KoopAppDbContext db, ICurrentUser current
 
         var found = await db.Members.AsNoTracking()
             .Where(m => m.UserId == userId)
-            .Select(m => new { Member = m, m.User!.AccountStatus })
+            .Select(m => new { Member = m, m.User!.AccountStatus, m.User.NationalIdEncrypted })
             .SingleOrDefaultAsync(cancellationToken);
 
-        return found is null ? null : MemberMapping.ToDto(found.Member, found.AccountStatus, MemberView.Full, protector);
+        return found is null ? null : MemberMapping.ToDto(found.Member, found.AccountStatus, found.NationalIdEncrypted, MemberView.Full, protector);
     }
 }

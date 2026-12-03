@@ -11,13 +11,7 @@ public class Member : IAuditable
     /// <summary>Kooperatifin kendi üye numarası (ör. CFT-001). Benzersiz; Excel içe aktarmada eşleştirme anahtarı.</summary>
     public string MemberCode { get; set; } = string.Empty;
 
-    /// <summary>TC kimlik no, Data Protection ile şifreli. Audit'e ASLA yazılmaz (KVKK).</summary>
-    [AuditIgnore]
-    public string NationalIdEncrypted { get; set; } = string.Empty;
-
-    /// <summary>TC'nin HMAC-SHA256 arama hash'i (benzersiz indeks). Audit'e yazılmaz.</summary>
-    [AuditIgnore]
-    public string NationalIdHash { get; set; } = string.Empty;
+    // TC no burada DEĞİL, ApplicationUser üzerindedir (tek doğruluk kaynağı): personel de TC ile giriş yapar ve üye olmayabilir.
 
     public string FullName { get; set; } = string.Empty;
 

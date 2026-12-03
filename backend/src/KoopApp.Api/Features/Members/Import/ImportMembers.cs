@@ -59,6 +59,8 @@ internal sealed class ImportMembersHandler(
                         NormalizedUserName = normalizer.NormalizeName(p.Code),
                         FullName = p.FullName,
                         PhoneNumber = p.PhoneE164,
+                        NationalIdEncrypted = protector.Encrypt(p.NationalId),
+                        NationalIdHash = row.NationalIdHash!,
                         IsActive = true,
                         // Şifresiz hesap: kullanıcı TC + telefon + OTP ile gelip kendi şifresini belirleyene kadar bekler.
                         AccountStatus = AccountStatus.PendingActivation,
@@ -67,8 +69,6 @@ internal sealed class ImportMembersHandler(
                     var member = new Member
                     {
                         MemberCode = p.Code,
-                        NationalIdEncrypted = protector.Encrypt(p.NationalId),
-                        NationalIdHash = row.NationalIdHash!,
                         FullName = p.FullName,
                         PhoneNumber = p.PhoneE164,
                         Neighborhood = p.Neighborhood,

@@ -21,20 +21,67 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AuthSessionResponse,
   ImportMembersBody,
   ListMembersParams,
+  LoginRequest,
+  LogoutRequest,
   MemberDto,
   MemberImportReport,
   MyPermissionsResponse,
+  OtpRequestAccepted,
   PagedResultOfMemberDto,
+  PasswordSetupTokenResponse,
   PermissionResponse,
   PreviewMemberImportBody,
+  RefreshRequest,
   RoleResponse,
+  SetPasswordRequest,
+  StartOtpRequest,
   SystemStatusResponse,
+  VerifyOtpRequest,
 } from './model';
 
 import { customFetch } from '../http';
 type SecondParameter<T extends (...args: never) => unknown> = Parameters<T>[1];
+
+const getHeaders = (
+  ...sources: (
+    | RequestInit['headers']
+    | Record<
+        string,
+        string | number | boolean | bigint | readonly string[] | undefined
+      >
+  )[]
+) => {
+  const seen = new Set<string>();
+  const layers: [string, string | readonly string[]][][] = [];
+  for (const source of sources.reverse()) {
+    if (!source) continue;
+    const entries =
+      source instanceof Headers
+        ? source.entries()
+        : Symbol.iterator in source
+          ? Array.from(
+              source as Iterable<Iterable<string>>,
+              (entry) => Array.from(entry) as [string, string],
+            )
+          : Object.entries<
+              string | number | boolean | bigint | readonly string[] | undefined
+            >(source);
+    const layer: [string, string | readonly string[]][] = [];
+    for (const [name, value] of entries) {
+      if (value !== undefined && !seen.has(name.toLowerCase()))
+        layer.push([name, typeof value === 'object' ? value : String(value)]);
+    }
+    for (const [name] of layer) seen.add(name.toLowerCase());
+    layers.push(layer);
+  }
+  return Object.fromEntries(layers.reverse().flat()) as Extract<
+    RequestInit['headers'],
+    Record<string, unknown>
+  >;
+};
 
 const withQueryKey = <T extends object, K>(
   query: T,
@@ -52,6 +99,934 @@ const withQueryKey = <T extends object, K>(
     });
   }
   return result;
+};
+
+export type startActivationResponse202 = {
+  data: OtpRequestAccepted;
+  status: 202;
+};
+
+export type startActivationResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type startActivationResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type startActivationResponseSuccess = startActivationResponse202 & {
+  headers: Headers;
+};
+export type startActivationResponseError = (
+  startActivationResponse400 | startActivationResponse429
+) & {
+  headers: Headers;
+};
+
+export type startActivationResponse =
+  startActivationResponseSuccess | startActivationResponseError;
+
+export const getStartActivationUrl = () => {
+  return `/api/auth/activation/start`;
+};
+
+/**
+ * @summary İlk giriş: TC + telefon ile SMS kodu iste.
+ */
+export const startActivation = async (
+  startOtpRequest: StartOtpRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<startActivationResponse> => {
+  return customFetch<startActivationResponse>(getStartActivationUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(startOtpRequest),
+  });
+};
+
+export const getStartActivationMutationKey = () => ['startActivation'] as const;
+
+export const getStartActivationMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startActivation>>,
+    TError,
+    StartActivationMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startActivation>>,
+  TError,
+  StartActivationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getStartActivationMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startActivation>>,
+    StartActivationMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return startActivation(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StartActivationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof startActivation>>
+>;
+export type StartActivationMutationBody = StartOtpRequest;
+export type StartActivationMutationError = void;
+export type StartActivationMutationVariables = { data: StartOtpRequest };
+
+/** @summary İlk giriş: TC + telefon ile SMS kodu iste. */
+export const useStartActivation = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof startActivation>>,
+      TError,
+      StartActivationMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof startActivation>>,
+  TError,
+  StartActivationMutationVariables,
+  TContext
+> => {
+  return useMutation(getStartActivationMutationOptions(options), queryClient);
+};
+
+export type verifyActivationResponse200 = {
+  data: PasswordSetupTokenResponse;
+  status: 200;
+};
+
+export type verifyActivationResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type verifyActivationResponseSuccess = verifyActivationResponse200 & {
+  headers: Headers;
+};
+export type verifyActivationResponseError = verifyActivationResponse400 & {
+  headers: Headers;
+};
+
+export type verifyActivationResponse =
+  verifyActivationResponseSuccess | verifyActivationResponseError;
+
+export const getVerifyActivationUrl = () => {
+  return `/api/auth/activation/verify`;
+};
+
+/**
+ * @summary SMS kodunu doğrula; şifre belirleme jetonu al.
+ */
+export const verifyActivation = async (
+  verifyOtpRequest: VerifyOtpRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<verifyActivationResponse> => {
+  return customFetch<verifyActivationResponse>(getVerifyActivationUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(verifyOtpRequest),
+  });
+};
+
+export const getVerifyActivationMutationKey = () =>
+  ['verifyActivation'] as const;
+
+export const getVerifyActivationMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyActivation>>,
+    TError,
+    VerifyActivationMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof verifyActivation>>,
+  TError,
+  VerifyActivationMutationVariables,
+  TContext
+> => {
+  const mutationKey = getVerifyActivationMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof verifyActivation>>,
+    VerifyActivationMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return verifyActivation(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VerifyActivationMutationResult = NonNullable<
+  Awaited<ReturnType<typeof verifyActivation>>
+>;
+export type VerifyActivationMutationBody = VerifyOtpRequest;
+export type VerifyActivationMutationError = void;
+export type VerifyActivationMutationVariables = { data: VerifyOtpRequest };
+
+/** @summary SMS kodunu doğrula; şifre belirleme jetonu al. */
+export const useVerifyActivation = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof verifyActivation>>,
+      TError,
+      VerifyActivationMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof verifyActivation>>,
+  TError,
+  VerifyActivationMutationVariables,
+  TContext
+> => {
+  return useMutation(getVerifyActivationMutationOptions(options), queryClient);
+};
+
+export type startPasswordResetResponse202 = {
+  data: OtpRequestAccepted;
+  status: 202;
+};
+
+export type startPasswordResetResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type startPasswordResetResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type startPasswordResetResponseSuccess =
+  startPasswordResetResponse202 & {
+    headers: Headers;
+  };
+export type startPasswordResetResponseError = (
+  startPasswordResetResponse400 | startPasswordResetResponse429
+) & {
+  headers: Headers;
+};
+
+export type startPasswordResetResponse =
+  startPasswordResetResponseSuccess | startPasswordResetResponseError;
+
+export const getStartPasswordResetUrl = () => {
+  return `/api/auth/password-reset/start`;
+};
+
+/**
+ * @summary Şifremi unuttum: TC + telefon ile SMS kodu iste.
+ */
+export const startPasswordReset = async (
+  startOtpRequest: StartOtpRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<startPasswordResetResponse> => {
+  return customFetch<startPasswordResetResponse>(getStartPasswordResetUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(startOtpRequest),
+  });
+};
+
+export const getStartPasswordResetMutationKey = () =>
+  ['startPasswordReset'] as const;
+
+export const getStartPasswordResetMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startPasswordReset>>,
+    TError,
+    StartPasswordResetMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startPasswordReset>>,
+  TError,
+  StartPasswordResetMutationVariables,
+  TContext
+> => {
+  const mutationKey = getStartPasswordResetMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startPasswordReset>>,
+    StartPasswordResetMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return startPasswordReset(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StartPasswordResetMutationResult = NonNullable<
+  Awaited<ReturnType<typeof startPasswordReset>>
+>;
+export type StartPasswordResetMutationBody = StartOtpRequest;
+export type StartPasswordResetMutationError = void;
+export type StartPasswordResetMutationVariables = { data: StartOtpRequest };
+
+/** @summary Şifremi unuttum: TC + telefon ile SMS kodu iste. */
+export const useStartPasswordReset = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof startPasswordReset>>,
+      TError,
+      StartPasswordResetMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof startPasswordReset>>,
+  TError,
+  StartPasswordResetMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getStartPasswordResetMutationOptions(options),
+    queryClient,
+  );
+};
+
+export type verifyPasswordResetResponse200 = {
+  data: PasswordSetupTokenResponse;
+  status: 200;
+};
+
+export type verifyPasswordResetResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type verifyPasswordResetResponseSuccess =
+  verifyPasswordResetResponse200 & {
+    headers: Headers;
+  };
+export type verifyPasswordResetResponseError =
+  verifyPasswordResetResponse400 & {
+    headers: Headers;
+  };
+
+export type verifyPasswordResetResponse =
+  verifyPasswordResetResponseSuccess | verifyPasswordResetResponseError;
+
+export const getVerifyPasswordResetUrl = () => {
+  return `/api/auth/password-reset/verify`;
+};
+
+/**
+ * @summary SMS kodunu doğrula; şifre belirleme jetonu al.
+ */
+export const verifyPasswordReset = async (
+  verifyOtpRequest: VerifyOtpRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<verifyPasswordResetResponse> => {
+  return customFetch<verifyPasswordResetResponse>(getVerifyPasswordResetUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(verifyOtpRequest),
+  });
+};
+
+export const getVerifyPasswordResetMutationKey = () =>
+  ['verifyPasswordReset'] as const;
+
+export const getVerifyPasswordResetMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyPasswordReset>>,
+    TError,
+    VerifyPasswordResetMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof verifyPasswordReset>>,
+  TError,
+  VerifyPasswordResetMutationVariables,
+  TContext
+> => {
+  const mutationKey = getVerifyPasswordResetMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof verifyPasswordReset>>,
+    VerifyPasswordResetMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return verifyPasswordReset(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VerifyPasswordResetMutationResult = NonNullable<
+  Awaited<ReturnType<typeof verifyPasswordReset>>
+>;
+export type VerifyPasswordResetMutationBody = VerifyOtpRequest;
+export type VerifyPasswordResetMutationError = void;
+export type VerifyPasswordResetMutationVariables = { data: VerifyOtpRequest };
+
+/** @summary SMS kodunu doğrula; şifre belirleme jetonu al. */
+export const useVerifyPasswordReset = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof verifyPasswordReset>>,
+      TError,
+      VerifyPasswordResetMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof verifyPasswordReset>>,
+  TError,
+  VerifyPasswordResetMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getVerifyPasswordResetMutationOptions(options),
+    queryClient,
+  );
+};
+
+export type setPasswordResponse200 = {
+  data: AuthSessionResponse;
+  status: 200;
+};
+
+export type setPasswordResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type setPasswordResponseSuccess = setPasswordResponse200 & {
+  headers: Headers;
+};
+export type setPasswordResponseError = setPasswordResponse400 & {
+  headers: Headers;
+};
+
+export type setPasswordResponse =
+  setPasswordResponseSuccess | setPasswordResponseError;
+
+export const getSetPasswordUrl = () => {
+  return `/api/auth/password/set`;
+};
+
+/**
+ * @summary Şifre belirleme jetonu ile yeni 6 haneli şifreyi kaydet; oturum açılır.
+ */
+export const setPassword = async (
+  setPasswordRequest: SetPasswordRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<setPasswordResponse> => {
+  return customFetch<setPasswordResponse>(getSetPasswordUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(setPasswordRequest),
+  });
+};
+
+export const getSetPasswordMutationKey = () => ['setPassword'] as const;
+
+export const getSetPasswordMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof setPassword>>,
+    TError,
+    SetPasswordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof setPassword>>,
+  TError,
+  SetPasswordMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSetPasswordMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof setPassword>>,
+    SetPasswordMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return setPassword(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SetPasswordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof setPassword>>
+>;
+export type SetPasswordMutationBody = SetPasswordRequest;
+export type SetPasswordMutationError = void;
+export type SetPasswordMutationVariables = { data: SetPasswordRequest };
+
+/** @summary Şifre belirleme jetonu ile yeni 6 haneli şifreyi kaydet; oturum açılır. */
+export const useSetPassword = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof setPassword>>,
+      TError,
+      SetPasswordMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof setPassword>>,
+  TError,
+  SetPasswordMutationVariables,
+  TContext
+> => {
+  return useMutation(getSetPasswordMutationOptions(options), queryClient);
+};
+
+export type loginResponse200 = {
+  data: AuthSessionResponse;
+  status: 200;
+};
+
+export type loginResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type loginResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type loginResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type loginResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type loginResponseSuccess = loginResponse200 & {
+  headers: Headers;
+};
+export type loginResponseError = (
+  loginResponse400 | loginResponse401 | loginResponse403 | loginResponse429
+) & {
+  headers: Headers;
+};
+
+export type loginResponse = loginResponseSuccess | loginResponseError;
+
+export const getLoginUrl = () => {
+  return `/api/auth/login`;
+};
+
+/**
+ * @summary TC + şifre ile giriş.
+ */
+export const login = async (
+  loginRequest: LoginRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<loginResponse> => {
+  return customFetch<loginResponse>(getLoginUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(loginRequest),
+  });
+};
+
+export const getLoginMutationKey = () => ['login'] as const;
+
+export const getLoginMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof login>>,
+    TError,
+    LoginMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof login>>,
+  TError,
+  LoginMutationVariables,
+  TContext
+> => {
+  const mutationKey = getLoginMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof login>>,
+    LoginMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return login(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LoginMutationResult = NonNullable<
+  Awaited<ReturnType<typeof login>>
+>;
+export type LoginMutationBody = LoginRequest;
+export type LoginMutationError = void;
+export type LoginMutationVariables = { data: LoginRequest };
+
+/** @summary TC + şifre ile giriş. */
+export const useLogin = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof login>>,
+      TError,
+      LoginMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof login>>,
+  TError,
+  LoginMutationVariables,
+  TContext
+> => {
+  return useMutation(getLoginMutationOptions(options), queryClient);
+};
+
+export type refreshTokenResponse200 = {
+  data: AuthSessionResponse;
+  status: 200;
+};
+
+export type refreshTokenResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type refreshTokenResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type refreshTokenResponseSuccess = refreshTokenResponse200 & {
+  headers: Headers;
+};
+export type refreshTokenResponseError = (
+  refreshTokenResponse400 | refreshTokenResponse401
+) & {
+  headers: Headers;
+};
+
+export type refreshTokenResponse =
+  refreshTokenResponseSuccess | refreshTokenResponseError;
+
+export const getRefreshTokenUrl = () => {
+  return `/api/auth/refresh`;
+};
+
+/**
+ * @summary Refresh token ile yeni access + refresh token al (eskisi geçersiz olur).
+ */
+export const refreshToken = async (
+  refreshRequest: RefreshRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<refreshTokenResponse> => {
+  return customFetch<refreshTokenResponse>(getRefreshTokenUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(refreshRequest),
+  });
+};
+
+export const getRefreshTokenMutationKey = () => ['refreshToken'] as const;
+
+export const getRefreshTokenMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof refreshToken>>,
+    TError,
+    RefreshTokenMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof refreshToken>>,
+  TError,
+  RefreshTokenMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRefreshTokenMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof refreshToken>>,
+    RefreshTokenMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return refreshToken(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RefreshTokenMutationResult = NonNullable<
+  Awaited<ReturnType<typeof refreshToken>>
+>;
+export type RefreshTokenMutationBody = RefreshRequest;
+export type RefreshTokenMutationError = void;
+export type RefreshTokenMutationVariables = { data: RefreshRequest };
+
+/** @summary Refresh token ile yeni access + refresh token al (eskisi geçersiz olur). */
+export const useRefreshToken = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof refreshToken>>,
+      TError,
+      RefreshTokenMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof refreshToken>>,
+  TError,
+  RefreshTokenMutationVariables,
+  TContext
+> => {
+  return useMutation(getRefreshTokenMutationOptions(options), queryClient);
+};
+
+export type logoutResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type logoutResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type logoutResponseSuccess = logoutResponse204 & {
+  headers: Headers;
+};
+export type logoutResponseError = logoutResponse400 & {
+  headers: Headers;
+};
+
+export type logoutResponse = logoutResponseSuccess | logoutResponseError;
+
+export const getLogoutUrl = () => {
+  return `/api/auth/logout`;
+};
+
+/**
+ * @summary Oturumu kapat (refresh token iptal).
+ */
+export const logout = async (
+  logoutRequest: LogoutRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<logoutResponse> => {
+  return customFetch<logoutResponse>(getLogoutUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(logoutRequest),
+  });
+};
+
+export const getLogoutMutationKey = () => ['logout'] as const;
+
+export const getLogoutMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof logout>>,
+    TError,
+    LogoutMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof logout>>,
+  TError,
+  LogoutMutationVariables,
+  TContext
+> => {
+  const mutationKey = getLogoutMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof logout>>,
+    LogoutMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return logout(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type LogoutMutationResult = NonNullable<
+  Awaited<ReturnType<typeof logout>>
+>;
+export type LogoutMutationBody = LogoutRequest;
+export type LogoutMutationError = void;
+export type LogoutMutationVariables = { data: LogoutRequest };
+
+/** @summary Oturumu kapat (refresh token iptal). */
+export const useLogout = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof logout>>,
+      TError,
+      LogoutMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof logout>>,
+  TError,
+  LogoutMutationVariables,
+  TContext
+> => {
+  return useMutation(getLogoutMutationOptions(options), queryClient);
 };
 
 export type getSystemStatusResponse200 = {

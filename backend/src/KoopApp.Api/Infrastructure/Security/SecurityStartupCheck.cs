@@ -1,5 +1,7 @@
 using System.Reflection;
+using KoopApp.Api.Features.Auth;
 using KoopApp.Api.Features.Members.Import;
+using KoopApp.Api.Infrastructure.Sms;
 using Microsoft.Extensions.Options;
 
 namespace KoopApp.Api.Infrastructure.Security;
@@ -20,6 +22,23 @@ public sealed class SecurityStartupCheck(IServiceProvider services, IHostEnviron
 
         // Anahtar eksik/kısaysa constructor fırlatır.
         _ = services.GetRequiredService<INationalIdProtector>();
+
+        // JWT imza anahtarı: boş/kısaysa açılış durur (Development'ta appsettings.Development.json'daki geliştirme değeri vardır).
+        var jwt = services.GetRequiredService<IOptions<JwtOptions>>().Value;
+        if (string.IsNullOrWhiteSpace(jwt.SigningKey) || jwt.SigningKey.Length < JwtOptions.MinimumSigningKeyLength)
+        {
+            throw new InvalidOperationException(
+                $"'{JwtOptions.SectionName}:SigningKey' tanımlı değil ya da {JwtOptions.MinimumSigningKeyLength} karakterden kısa. " +
+                "Production'da ortam değişkeniyle verin (Jwt__SigningKey). Değişirse tüm access token'lar geçersiz olur.");
+        }
+
+        // SMS sender: OTP gönderilemeyen bir sistem kimsenin giremediği sistemdir. Gerçek sağlayıcı Faz 5'te; o zamana dek
+        // yalnızca Development/Testing'de konsol göndericisi kayıtlıdır.
+        if (services.GetService<ISmsSender>() is null)
+        {
+            throw new InvalidOperationException(
+                "Kayıtlı bir ISmsSender yok. Geliştirme dışı ortamlarda gerçek SMS sağlayıcısı (Faz 5) kaydedilmeden uygulama açılmaz.");
+        }
 
         // Production'da TC kontrol hanesi doğrulaması KAPALI olamaz: bayrak yalnızca sahte TC'li örnek veri içindir.
         if (environment.IsProduction() && !services.GetRequiredService<IOptions<MemberImportOptions>>().Value.ValidateNationalIdChecksum)

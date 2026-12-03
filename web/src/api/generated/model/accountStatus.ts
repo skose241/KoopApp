@@ -11,4 +11,5 @@ export type AccountStatus =
 export const AccountStatus = {
   PendingActivation: 'PendingActivation',
   Active: 'Active',
+  PasswordResetRequired: 'PasswordResetRequired',
 } as const;

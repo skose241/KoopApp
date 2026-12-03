@@ -32,11 +32,11 @@ public enum MemberView
 internal static class MemberMapping
 {
     /// <summary>Üye + hesap durumu -> DTO. Full görünümde TC çözülüp MASKELENİR; açık hali dışarı çıkmaz.</summary>
-    public static MemberDto ToDto(Member member, AccountStatus accountStatus, MemberView view, INationalIdProtector protector)
+    public static MemberDto ToDto(Member member, AccountStatus accountStatus, string? nationalIdEncrypted, MemberView view, INationalIdProtector protector)
         => view == MemberView.Basic
             ? new MemberDto(member.Id, member.MemberCode, member.FullName, null, null, null, null, null)
             : new MemberDto(
                 member.Id, member.MemberCode, member.FullName,
-                protector.Mask(protector.Decrypt(member.NationalIdEncrypted)),
+                nationalIdEncrypted is null ? null : protector.Mask(protector.Decrypt(nationalIdEncrypted)),
                 member.PhoneNumber, member.Neighborhood, accountStatus, member.IsActive);
 }

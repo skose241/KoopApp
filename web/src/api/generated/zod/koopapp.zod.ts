@@ -6,6 +6,126 @@
  */
 import * as zod from 'zod';
 
+/**
+ * @summary İlk giriş: TC + telefon ile SMS kodu iste.
+ */
+export const StartActivationBody = zod.object({
+  nationalId: zod.string(),
+  phoneNumber: zod.string(),
+});
+
+export const StartActivationResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary SMS kodunu doğrula; şifre belirleme jetonu al.
+ */
+export const VerifyActivationBody = zod.object({
+  nationalId: zod.string(),
+  phoneNumber: zod.string(),
+  code: zod.string(),
+});
+
+export const VerifyActivationResponse = zod.object({
+  passwordSetupToken: zod.string(),
+  expiresAtUtc: zod.iso.datetime({ offset: true }),
+});
+
+/**
+ * @summary Şifremi unuttum: TC + telefon ile SMS kodu iste.
+ */
+export const StartPasswordResetBody = zod.object({
+  nationalId: zod.string(),
+  phoneNumber: zod.string(),
+});
+
+export const StartPasswordResetResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary SMS kodunu doğrula; şifre belirleme jetonu al.
+ */
+export const VerifyPasswordResetBody = zod.object({
+  nationalId: zod.string(),
+  phoneNumber: zod.string(),
+  code: zod.string(),
+});
+
+export const VerifyPasswordResetResponse = zod.object({
+  passwordSetupToken: zod.string(),
+  expiresAtUtc: zod.iso.datetime({ offset: true }),
+});
+
+/**
+ * @summary Şifre belirleme jetonu ile yeni 6 haneli şifreyi kaydet; oturum açılır.
+ */
+export const SetPasswordBody = zod.object({
+  passwordSetupToken: zod.string(),
+  newPassword: zod.string(),
+});
+
+export const SetPasswordResponse = zod.object({
+  tokenType: zod.string(),
+  accessToken: zod.string(),
+  accessTokenExpiresAtUtc: zod.iso.datetime({ offset: true }),
+  refreshToken: zod.string(),
+  refreshTokenExpiresAtUtc: zod.iso.datetime({ offset: true }),
+  user: zod.object({
+    id: zod.uuid(),
+    fullName: zod.string(),
+  }),
+});
+
+/**
+ * @summary TC + şifre ile giriş.
+ */
+export const LoginBody = zod.object({
+  nationalId: zod.string(),
+  password: zod.string(),
+});
+
+export const LoginResponse = zod.object({
+  tokenType: zod.string(),
+  accessToken: zod.string(),
+  accessTokenExpiresAtUtc: zod.iso.datetime({ offset: true }),
+  refreshToken: zod.string(),
+  refreshTokenExpiresAtUtc: zod.iso.datetime({ offset: true }),
+  user: zod.object({
+    id: zod.uuid(),
+    fullName: zod.string(),
+  }),
+});
+
+/**
+ * @summary Refresh token ile yeni access + refresh token al (eskisi geçersiz olur).
+ */
+export const RefreshTokenBody = zod.object({
+  refreshToken: zod.string(),
+});
+
+export const RefreshTokenResponse = zod.object({
+  tokenType: zod.string(),
+  accessToken: zod.string(),
+  accessTokenExpiresAtUtc: zod.iso.datetime({ offset: true }),
+  refreshToken: zod.string(),
+  refreshTokenExpiresAtUtc: zod.iso.datetime({ offset: true }),
+  user: zod.object({
+    id: zod.uuid(),
+    fullName: zod.string(),
+  }),
+});
+
+/**
+ * @summary Oturumu kapat (refresh token iptal).
+ */
+export const LogoutBody = zod.object({
+  refreshToken: zod.string(),
+});
+
+export const LogoutResponse = zod.void();
+
 export const GetSystemStatusResponse = zod.object({
   apiVersion: zod.string(),
   environment: zod.string(),
@@ -50,6 +170,7 @@ export const GetMyMemberResponse = zod.object({
     zod.union([
       zod.literal('PendingActivation'),
       zod.literal('Active'),
+      zod.literal('PasswordResetRequired'),
       zod.literal(null),
     ]),
   ]),
@@ -79,6 +200,7 @@ export const ListMembersResponse = zod.object({
         zod.union([
           zod.literal('PendingActivation'),
           zod.literal('Active'),
+          zod.literal('PasswordResetRequired'),
           zod.literal(null),
         ]),
       ]),
@@ -106,6 +228,7 @@ export const GetMemberResponse = zod.object({
     zod.union([
       zod.literal('PendingActivation'),
       zod.literal('Active'),
+      zod.literal('PasswordResetRequired'),
       zod.literal(null),
     ]),
   ]),

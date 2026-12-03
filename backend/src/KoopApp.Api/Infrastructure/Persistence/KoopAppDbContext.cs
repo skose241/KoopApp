@@ -1,3 +1,4 @@
+using KoopApp.Api.Features.Auth;
 using KoopApp.Api.Features.Members;
 using KoopApp.Api.Identity;
 using KoopApp.Api.Infrastructure.Auditing;
@@ -13,6 +14,8 @@ public class KoopAppDbContext(DbContextOptions<KoopAppDbContext> options)
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<MemberOpeningBalance> MemberOpeningBalances => Set<MemberOpeningBalance>();
+    public DbSet<OtpChallenge> OtpChallenges => Set<OtpChallenge>();
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     /// <summary>Data Protection anahtar halkası. DİKKAT: bu tablo kaybolursa şifreli TC'ler çözülemez (bkz. backend/README.md).</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
@@ -39,6 +42,10 @@ public class KoopAppDbContext(DbContextOptions<KoopAppDbContext> options)
         modelBuilder.Entity<ApplicationRole>().Property(r => r.DisplayName).HasMaxLength(100);
         modelBuilder.Entity<ApplicationUser>().Property(u => u.FullName).HasMaxLength(200);
         // Metin olarak saklanır (okunaklı); enum sırası değişse de veri bozulmaz.
+        modelBuilder.Entity<ApplicationUser>().Property(u => u.NationalIdEncrypted).HasMaxLength(512);
+        modelBuilder.Entity<ApplicationUser>().Property(u => u.NationalIdHash).HasMaxLength(64);
+        // Aynı TC iki hesapta olamaz. PostgreSQL benzersiz indeksi birden çok NULL'a izin verir (TC'siz teknik hesaplar çakışmaz).
+        modelBuilder.Entity<ApplicationUser>().HasIndex(u => u.NationalIdHash).IsUnique();
         modelBuilder.Entity<ApplicationUser>().Property(u => u.AccountStatus).HasConversion<string>().HasMaxLength(32);
 
         // Varlık yapılandırmaları ayrı IEntityTypeConfiguration sınıflarında tutulup buradan toplu uygulanır.

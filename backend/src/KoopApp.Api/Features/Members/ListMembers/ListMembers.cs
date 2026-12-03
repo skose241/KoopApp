@@ -40,10 +40,10 @@ public sealed class ListMembersHandler(KoopAppDbContext db, INationalIdProtector
             .OrderBy(m => m.MemberCode)
             .Skip((query.Page - 1) * query.PageSize)
             .Take(query.PageSize)
-            .Select(m => new { Member = m, m.User!.AccountStatus })
+            .Select(m => new { Member = m, m.User!.AccountStatus, m.User.NationalIdEncrypted })
             .ToListAsync(cancellationToken);
 
-        var items = page.Select(x => MemberMapping.ToDto(x.Member, x.AccountStatus, query.View, protector)).ToList();
+        var items = page.Select(x => MemberMapping.ToDto(x.Member, x.AccountStatus, x.NationalIdEncrypted, query.View, protector)).ToList();
         return new PagedResult<MemberDto>(items, query.Page, query.PageSize, total);
     }
 }

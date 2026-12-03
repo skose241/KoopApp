@@ -56,6 +56,7 @@ backend/
       Common/Cqrs/           handler arayüzleri, doğrulama decorator'ı, Scrutor kaydı
       Common/Errors/         global hata yönetimi (ProblemDetails)
       Features/Members/      üye varlığı, Excel içe aktarma, üye uç noktaları
+      Features/Auth/         giriş: OTP, PIN, JWT + refresh token, SMS soyutlaması
       Features/<Özellik>/    dikey dilimler: sorgu/komut + handler + validator + endpoint
       Authorization/         izin kataloğu, roller, yetkilendirme altyapısı, ICurrentUser
       Identity/              ApplicationUser, ApplicationRole
@@ -94,7 +95,7 @@ böylece kooperatif bir rolün yetkisini değiştirmek istediğinde kod değişm
 * Roller veritabanında Identity rolleri olarak, izinleri rolün `permission` claim'leri olarak saklanır.
 * Kullanıcının izinleri = rollerinin izinlerinin birleşimi (`IPermissionService`, 1 dakikalık bellek önbelleği;
   rol izni/atama/kullanıcı değişince önbellek otomatik temizlenir). Pasif (`IsActive=false`) kullanıcının izni yoktur.
-  İzinler JWT'ye gömülmez; JWT yalnızca kullanıcı kimliğini (`NameIdentifier`/`sub`) taşıyacak, izinler her istekte buradan çözülecek.
+  İzinler JWT'ye gömülmez; JWT yalnızca kullanıcı kimliğini (`sub`) taşır, izinler her istekte buradan çözülür.
 
 ### Endpoint'i izinle korumak
 
@@ -139,6 +140,8 @@ Handler içinde kontrol gerekirse (ör. "kendi kaydı mı yoksa tümü mü"): `I
 * `Member` (üye = çiftçi) kaydı `Features/Members` altındadır; giriş hesabı (`ApplicationUser`) ile 1:1 bağlıdır.
   Hesabın `AccountStatus` değeri (`PendingActivation` / `Active`) **`IsActive`'den ayrıdır**: `IsActive` kooperatifin hesabı
   pasifleştirmesi, `AccountStatus` kişinin ilk girişte OTP ile şifresini belirleyip belirlemediğidir.
+* **TC kimlik no kullanıcı (`ApplicationUser`) seviyesinde tutulur** (tek doğruluk kaynağı; `Member`'da tekrarı yoktur): personel de TC ile giriş yapar ve üye olmayabilir.
+  `Users.NationalIdHash` üzerinde benzersiz indeks vardır (TC'siz teknik hesaplar için alan null olabilir).
 * **TC kimlik no veritabanında açık metin olarak tutulmaz.** İki alan vardır: `NationalIdEncrypted` (ASP.NET Core Data Protection
   ile şifreli) ve `NationalIdHash` (arama/benzersizlik için **HMAC-SHA256** + gizli anahtar; düz SHA değil, çünkü TC uzayı küçüktür ve
   tuzsuz hash kaba kuvvetle çözülür). İkisi de audit'e yazılmaz (`[AuditIgnore]`). API yanıtlarında yalnızca maskeli hali
@@ -183,7 +186,7 @@ Handler içinde kontrol gerekirse (ör. "kendi kaydı mı yoksa tümü mü"): `I
   **Açılış bakiyesi yalnızca üye ilk oluşturulurken yazılır**; sonraki yüklemelerde farklıysa değişmez, uyarı verilir.
   `openingBalancePeriod`, bu bakiyenin düşüleceği ilk hakediş ayıdır; Faz 3 hakedişi bunu "önceki aydan devir" olarak kullanır.
 * Her yeni üye için şifresiz bir kullanıcı (kullanıcı adı = üye kodu, `AccountStatus = PendingActivation`) ve `Farmer` rolü oluşturulur.
-  Giriş/OTP akışı sonraki işte gelecek.
+  Hesap TC'si de kullanıcı kaydına yazılır. İçe aktarılan TC, üye olmayan bir kullanıcıya (personel) aitse satır hata olur.
 * Sınırlar: yalnızca `.xlsx`, en fazla 5 MB, en fazla 5.000 satır. Dosya düzeyindeki sorunlar (okunamayan dosya, eksik başlık, çok satır) `400`.
 * **Senkron çalışır** (üye listesi küçüktür). Hangfire, büyük geçmiş veri aktarımı (süt kayıtları vb.) için sonraya bırakıldı.
 * Audit: üyeler/kullanıcılar/açılış bakiyeleri normal audit kaydı alır (kim yaptı dahil; açılış bakiyesi **Financial**); ayrıca özet
@@ -198,6 +201,81 @@ Handler içinde kontrol gerekirse (ör. "kendi kaydı mı yoksa tümü mü"): `I
   mahalle, hesap durumu, aktiflik); yalnızca `Members.Records.View.Basic` varsa sadece `id`, `memberCode`, `fullName` (kasiyer TC/telefon görmez);
   ikisi de yoksa `403`. Diğer alanlar basit görünümde JSON'a hiç yazılmaz.
 * `GET /api/members/me` (`Members.Records.View.Own`): kendi üye kaydı; üye kaydı yoksa `404`.
+
+## Kimlik doğrulama (giriş)
+
+TC + telefon + tek seferlik SMS kodu (OTP) ile ilk giriş; sonrasında TC + **şifre**. Şifre herkes için **tam 6 haneli rakamdır (PIN)** (kooperatifin kararı).
+Oturum JWT (access) + refresh token iledir; cookie yoktur. Kod: `Features/Auth`.
+
+### Akışlar
+
+| # | Uç nokta | Ne yapar |
+| --- | --- | --- |
+| 1 | `POST /api/auth/activation/start` `{nationalId, phoneNumber}` | `PendingActivation` hesap için SMS kodu gönderir. **Her zaman `202`** + aynı mesaj (hesap eşleşse de eşleşmese de) |
+| 2 | `POST /api/auth/activation/verify` `{nationalId, phoneNumber, code}` | Kod doğruysa 10 dk geçerli, tek kullanımlık `passwordSetupToken` döner; yanlışsa her nedenle aynı `400` |
+| 3 | `POST /api/auth/password/set` `{passwordSetupToken, newPassword}` | PIN'i belirler, hesap `Active` olur, oturum açılmış döner (access + refresh) |
+| - | `POST /api/auth/password-reset/start` / `verify` | Şifremi unuttum: aynı OTP akışı (`Active` ya da PIN'i geçersizleşmiş hesap); sonunda yine `password/set`. Sıfırlamada o kullanıcının **tüm refresh token'ları iptal** edilir, kilit açılır |
+| 4 | `POST /api/auth/login` `{nationalId, password}` | TC + PIN ile giriş |
+| 5 | `POST /api/auth/refresh` `{refreshToken}` | Yeni access + refresh token (rotation) |
+| 6 | `POST /api/auth/logout` `{refreshToken}` | Oturumu (refresh token ailesini) iptal eder; bilinmeyen token da `204` |
+
+Yollar `activation/*` ve `password-reset/*` diye ayrıdır: OTP amacı (aktivasyon/sıfırlama) istemci girdisine değil yola bağlıdır. `password/set` ikisi için ortaktır;
+hangisi olduğu jetondan bellidir. Tüm uçlar anonimdir ve IP başına hız sınırına tabidir. Giriş tanımlayıcısı **TC**'dir; telefon tanımlayıcı değil, eşleşme doğrulamasıdır
+(şu an üye telefonları benzersizdir: `Members.PhoneNumber` benzersiz indeksi kalıyor).
+
+### Geliştirmede nasıl giriş yapılır (bootstrap admin)
+
+`appsettings.Development.json` içinde **sahte** bir admin tanımlıdır (`Bootstrap:Admin`: TC `10000000078`, telefon `05550000001`). API açılırken admin yoksa
+**şifresiz, `PendingActivation`** olarak oluşturulur (config'e şifre yazılmaz):
+
+```bash
+# 1) kod iste (SMS gitmez; kod API konsoluna "[GELİŞTİRME SMS] ..." satırı olarak yazılır)
+curl -X POST localhost:5080/api/auth/activation/start -H 'Content-Type: application/json' -d '{"nationalId":"10000000078","phoneNumber":"05550000001"}'
+# 2) konsoldaki 6 haneli kodla doğrula -> passwordSetupToken
+curl -X POST localhost:5080/api/auth/activation/verify -H 'Content-Type: application/json' -d '{"nationalId":"10000000078","phoneNumber":"05550000001","code":"<KOD>"}'
+# 3) PIN belirle (kolay PIN'ler reddedilir; ör. 739518) -> accessToken + refreshToken
+curl -X POST localhost:5080/api/auth/password/set -H 'Content-Type: application/json' -d '{"passwordSetupToken":"<JETON>","newPassword":"739518"}'
+# 4) izinleri gör
+curl localhost:5080/api/me/permissions -H 'Authorization: Bearer <accessToken>'
+```
+
+Sonraki girişlerde `POST /api/auth/login` kullanılır. Scalar arayüzünde (`/scalar/v1`) "Bearer" şeması tanımlıdır.
+Production'da aynı ilk admin için `Bootstrap__Admin__NationalId`, `__PhoneNumber`, `__FullName` ortam değişkenleri verilir (gerçek bilgiler; yalnızca ilk kurulumda gerekir, admin varsa yok sayılır).
+
+### Güvenlik kuralları
+
+* **Kullanıcı numaralandırma yok:** başlatma uçları TC/telefon eşleşsin eşleşmesin `202` ve aynı gövdeyi döner; hız sınırları eşleşmeyen isteklerde de aynı işler
+  (eşleşmeyen istekler de `OtpChallenges`'a özet olarak yazılır, SMS gitmez). Giriş hatası tek mesajdır (TC yok / PIN yanlış / hesap pasif / aktive edilmemiş ayırt edilmez).
+  Bilinçli istisna: kilitli hesap `429`, PIN'i geçersizleşmiş hesap `403` döner (kullanıcıya ne yapacağını söylemek için); bu, yalnızca o hesaba yönelik yanlış deneme yapan kişiye hesabın varlığını gösterir.
+* **OTP:** 6 hane, kriptografik rastgele, 5 dk geçerli, veritabanında **HMAC özeti** (kod saklanmaz), 5 yanlış denemeden sonra geçersiz, tek kullanım,
+  yeniden gönderme için 60 sn bekleme, TC başına ve telefon başına saatte en fazla 5 SMS (aşılırsa `429` + `Retry-After`).
+* **Şifre (PIN):** tam 6 rakam. Reddedilenler: tüm haneleri aynı (`111111`), ardışık artan/azalan (`123456`, `654321`, `012345`), tekrar desenleri (`121212`, `123123`, `112233`),
+  doğum yılı biçimi (ilk 4 hane 1900-2099), TC'nin ya da telefonun herhangi 6 ardışık hanesi. 6 haneli PIN'in uzayı küçüktür; güvenlik **deneme sınırlarına** dayanır:
+* **Kilitleme:** 5 yanlış PIN -> 15 dk kilit (Identity lockout). **3 ardışık kilitlemeden sonra** PIN geçersiz sayılır (hesap `PasswordResetRequired`, hash silinir, refresh token'lar iptal);
+  kişi yalnızca "şifremi unuttum" (OTP) ile yeni PIN belirleyerek girebilir. Başarılı girişte ardışık kilit sayacı sıfırlanır. Denetim kaydı: `AccountLocked`, `PinInvalidated`.
+* **Hız sınırı:** `/api/auth/*` için IP başına `RateLimiting:Auth:PermitLimit` / `WindowSeconds` (varsayılan 20 istek/60 sn). Ters vekil (Caddy) arkasında gerçek IP için
+  `ForwardedHeaders` yapılandırması gerekir (Faz 7); aksi halde tüm istekler vekilin IP'sinden gelmiş görünür.
+* **Pasif kullanıcı** (`IsActive=false`) giriş yapamaz, refresh edemez; elindeki access token'ın izinleri de anında boşalır (izinler DB'den çözülür). Token en fazla 15 dk daha
+  `GET /api/me/permissions` gibi yalnızca-kimlik uçlarını açabilir.
+* **JWT:** access token 15 dk, yalnızca `sub` + `jti` taşır; **izinler token'a gömülmez** (izin/rol/pasifleştirme değişikliği hemen etkili olsun). HMAC-SHA256, algoritma kısıtlı.
+* **Refresh token:** 30 gün, 256 bit rastgele, veritabanında SHA-256 özeti, **her kullanımda yenilenir**. Kullanılmış/iptal edilmiş bir token tekrar gelirse o oturum ailesinin
+  **tamamı iptal edilir** (`RefreshTokenReuseDetected`). Token yanıt gövdesindedir (cookie değil). **Web için saklama kararı (bellek / cookie vb.) web işinde verilecek.**
+  Dikkat: mobilde yanıtın ağda kaybolup aynı refresh token'ın tekrar gönderilmesi aile iptaline yol açar (kullanıcı yeniden giriş yapar); gerekirse kısa bir "ikinci kullanım toleransı" eklenebilir.
+* **Loglama/audit:** TC, OTP, PIN, token hiçbir loga/audit'e yazılmaz. **Tek istisna** geliştirme SMS göndericisidir (kodu konsola yazar; yalnızca Development/Testing).
+* **Audit olayları (Technical):** `ActivationCompleted`, `LoginSucceeded`, `LoginFailed`, `AccountLocked`, `PinInvalidated`, `PasswordReset`, `RefreshTokenReuseDetected`, `Logout`.
+* **SMS:** `ISmsSender` soyutlaması. Şimdilik yalnızca `DevelopmentConsoleSmsSender` (Development/Testing). Başka ortamda kayıtlı sender yoksa uygulama **açılmaz**; gerçek sağlayıcı Faz 5.
+  SMS gönderme hatası istemciye yansıtılmaz (aksi halde hesabın varlığı sızar). Gerçek sağlayıcıda gönderim arka plana (Hangfire) alınmalı ki yanıt süresi eşleşen/eşleşmeyen için benzer kalsın.
+* Süresi geçen/kullanılmış `OtpChallenges` ve `RefreshTokens` satırlarının temizliği (Hangfire periyodik iş) henüz yok; tablolar yavaş büyür.
+
+### Yapılandırma (production'da zorunlu olanlar)
+
+| Anahtar | Zorunlu | Not |
+| --- | --- | --- |
+| `Jwt__SigningKey` | **evet** (>= 32 karakter) | Boş/kısaysa uygulama açılmaz. Değişirse tüm access token'lar geçersiz olur (refresh token'lar etkilenmez) |
+| `NationalId__HashKey` | **evet** (>= 32 karakter) | TC arama özeti + OTP/telefon özetleri için de kullanılır; değişirse OTP bekleyenler ve TC aramaları bozulur |
+| ISmsSender kaydı | **evet** | Gerçek sağlayıcı yazılana dek production açılmaz (Faz 5) |
+| `Bootstrap__Admin__*` | yalnızca ilk kurulumda | Admin yoksa oluşturulur (şifresiz) |
+| `Jwt__Issuer/Audience`, `RateLimiting__Auth__*` | hayır | Varsayılanlar `appsettings.json`'dadır |
 
 ## Veritabanı ve migration
 
@@ -226,4 +304,6 @@ dotnet ef migrations add <Ad> --project src/KoopApp.Api --output-dir Infrastruct
   ```
 
   PowerShell: `$env:KOOPAPP_TEST_DB = "Host=localhost;Port=5433;Database=koopapp_test;Username=koopapp;Password=koopapp_dev"`.
-  Testlerde kimlik doğrulama `X-Test-User` başlığıyla simüle edilir (`TestAuthHandler`); gerçek JWT şeması sonraki işte gelecek.
+  Entegrasyon testleri **gerçek JWT** kullanır (`fixture.CreateClient(userId)` kullanıcı için gerçek token üretir); SMS `CapturingSmsSender` ile
+  yakalanır, zamana bağlı kurallar `MutableTimeProvider` ile (gerçek bekleme yok) sınanır. Birim test projesindeki yetkilendirme testleri
+  ise DB'siz olduğundan `X-Test-User` başlıklı `TestAuthHandler` kullanır.

@@ -35,6 +35,7 @@ public sealed class DatabaseInitializer(
             }
 
             await scope.ServiceProvider.GetRequiredService<IdentitySeeder>().SeedAsync(cancellationToken);
+            await scope.ServiceProvider.GetRequiredService<BootstrapAdminSeeder>().SeedAsync(cancellationToken);
         }
         catch (Exception ex) when (environment.IsDevelopment() && ex is not OperationCanceledException)
         {

@@ -38,4 +38,16 @@ public static class AuditActions
 
     /// <summary>Üye Excel içe aktarma özeti (özel olay; bkz. IAuditEvents).</summary>
     public const string MembersImported = "MembersImported";
+
+    // Kimlik doğrulama olayları (özel eylem; Technical). Değerlere TC/şifre/OTP/token ASLA yazılmaz.
+    public const string ActivationCompleted = "ActivationCompleted";
+    public const string LoginSucceeded = "LoginSucceeded";
+    public const string LoginFailed = "LoginFailed";
+    public const string AccountLocked = "AccountLocked";
+    public const string PasswordReset = "PasswordReset";
+    public const string RefreshTokenReuseDetected = "RefreshTokenReuseDetected";
+    public const string Logout = "Logout";
+
+    /// <summary>Ardışık kilitlemeler nedeniyle PIN geçersiz kılındı (OTP ile sıfırlama gerekir).</summary>
+    public const string PinInvalidated = "PinInvalidated";
 }

@@ -12,15 +12,12 @@ public sealed class MemberConfiguration : IEntityTypeConfiguration<Member>
         builder.Property(m => m.Id).ValueGeneratedNever(); // anahtar istemcide üretilir (audit gereği)
 
         builder.Property(m => m.MemberCode).HasMaxLength(32).IsRequired();
-        builder.Property(m => m.NationalIdEncrypted).HasMaxLength(512).IsRequired();
-        builder.Property(m => m.NationalIdHash).HasMaxLength(64).IsRequired();
         builder.Property(m => m.FullName).HasMaxLength(200).IsRequired();
         builder.Property(m => m.PhoneNumber).HasMaxLength(16).IsRequired();
         builder.Property(m => m.Neighborhood).HasMaxLength(200).IsRequired();
 
         builder.HasIndex(m => m.MemberCode).IsUnique();
-        // Aynı TC iki üyede olamaz: arama hash'i üzerinden benzersizlik (şifreli metin her seferinde farklı olduğundan onda yapılamaz).
-        builder.HasIndex(m => m.NationalIdHash).IsUnique();
+        // TC benzersizliği artık kullanıcı seviyesinde (Users.NationalIdHash benzersiz indeksi).
         // Giriş TC + telefon eşleşmesiyle ve OTP telefona gittiği için bir numara tek üyeye ait olmalı.
         builder.HasIndex(m => m.PhoneNumber).IsUnique();
         builder.HasIndex(m => m.UserId).IsUnique(); // 1:1

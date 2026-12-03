@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using Microsoft.IdentityModel.JsonWebTokens;
 
 namespace KoopApp.Api.Authorization;
 
@@ -37,7 +38,7 @@ public sealed class CurrentUser(IHttpContextAccessor httpContextAccessor, IServi
 {
     public bool IsAuthenticated => UserId is not null;
 
-    // JWT geldiğinde de kimlik buradan okunur: NameIdentifier ("sub" claim'i de buna eşlenir). İzinler token'a gömülmez, DB'den çözülür.
+    // Kimlik JWT'nin sub claim'inden okunur. İzinler token'a gömülmez, DB'den çözülür (izin değişikliği hemen etkili olsun).
     public Guid? UserId => TryGetUserId(httpContextAccessor.HttpContext?.User);
 
     public static Guid? TryGetUserId(ClaimsPrincipal? principal)
@@ -47,7 +48,9 @@ public sealed class CurrentUser(IHttpContextAccessor httpContextAccessor, IServi
             return null;
         }
 
-        return Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id) ? id : null;
+        // JWT'de kimlik "sub" claim'idir (MapInboundClaims kapalı, bkz. Program.cs); test şeması ise NameIdentifier üretir. İkisi de kabul.
+        var value = principal.FindFirstValue(JwtRegisteredClaimNames.Sub) ?? principal.FindFirstValue(ClaimTypes.NameIdentifier);
+        return Guid.TryParse(value, out var id) ? id : null;
     }
 
     public async Task<bool> HasPermissionAsync(string permission, CancellationToken cancellationToken)

@@ -1,4 +1,5 @@
 using System.Globalization;
+using KoopApp.Api.Identity;
 using KoopApp.Api.Infrastructure.Persistence;
 using KoopApp.Api.Infrastructure.Security;
 using KoopApp.Domain.Members;
@@ -19,6 +20,9 @@ internal sealed class PlannedRow
     public ParsedMemberRow? Parsed { get; init; }
     public string? NationalIdHash { get; init; }
     public Member? Existing { get; set; }
+
+    /// <summary>Üyenin hesabı (TC burada tutulur). Existing doluysa yüklüdür.</summary>
+    public ApplicationUser? ExistingUser { get; set; }
 }
 
 internal sealed class MemberImportPlan(List<PlannedRow> rows, string periodText)
@@ -84,12 +88,19 @@ internal sealed class MemberImportAnalyzer(
         var hashes = rows.Where(r => r.Errors.Count == 0).Select(r => r.NationalIdHash!).ToList();
         var phones = candidates.Select(c => c.PhoneE164).ToList();
 
-        var existing = await db.Members
-            .Where(m => codes.Contains(m.MemberCode) || hashes.Contains(m.NationalIdHash) || phones.Contains(m.PhoneNumber))
+        // TC kullanıcı seviyesindedir: üye kaydı olmayan bir kullanıcı (personel) aynı TC'yi taşıyabilir; onu da yakalamak için
+        // eşleşmeyi Users üzerinden yaparız.
+        var existing = await db.Members.Include(m => m.User)
+            .Where(m => codes.Contains(m.MemberCode) || phones.Contains(m.PhoneNumber) || hashes.Contains(m.User!.NationalIdHash!))
             .ToListAsync(cancellationToken);
         var byCode = existing.ToDictionary(m => m.MemberCode);
-        var byHash = existing.ToDictionary(m => m.NationalIdHash);
+        var byHash = existing.Where(m => m.User!.NationalIdHash is not null).ToDictionary(m => m.User!.NationalIdHash!);
         var byPhone = existing.ToDictionary(m => m.PhoneNumber);
+        var nonMemberHashOwners = (await db.Users.AsNoTracking()
+                .Where(u => u.NationalIdHash != null && hashes.Contains(u.NationalIdHash) && !db.Members.Any(m => m.UserId == u.Id))
+                .Select(u => u.NationalIdHash!)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
 
         var existingIds = existing.Select(m => m.Id).ToList();
         var balances = await db.MemberOpeningBalances.AsNoTracking()
@@ -104,9 +115,10 @@ internal sealed class MemberImportAnalyzer(
             if (sameCode is not null)
             {
                 row.Existing = sameCode;
+                row.ExistingUser = sameCode.User;
 
                 // Kimlik sessizce değişmemeli: aynı üye kodu başka bir TC ile gelirse (yanlış kişi/veri kayması olabilir) durdurulur.
-                if (sameCode.NationalIdHash != row.NationalIdHash)
+                if (sameCode.User!.NationalIdHash != row.NationalIdHash)
                 {
                     row.Errors.Add($"Bu üye koduna kayıtlı TC kimlik no, dosyadakinden farklı (dosyadaki: {NationalIdValidator.Mask(p.NationalId)}). Kimlik bilgisi içe aktarmayla değiştirilmez.");
                 }
@@ -114,6 +126,11 @@ internal sealed class MemberImportAnalyzer(
             else if (byHash.TryGetValue(row.NationalIdHash!, out var otherByNationalId))
             {
                 row.Errors.Add($"TC kimlik no ({NationalIdValidator.Mask(p.NationalId)}) başka bir üye koduna ({otherByNationalId.MemberCode}) kayıtlı.");
+            }
+            else if (sameCode is null && nonMemberHashOwners.Contains(row.NationalIdHash!))
+            {
+                // Aynı TC'li bir personel hesabı var; sessizce ikinci hesap açmak (TC benzersizliği) mümkün değil.
+                row.Errors.Add($"TC kimlik no ({NationalIdValidator.Mask(p.NationalId)}) üye olmayan başka bir kullanıcıya kayıtlı.");
             }
 
             if (byPhone.TryGetValue(p.PhoneE164, out var otherByPhone) && otherByPhone.MemberCode != p.Code)

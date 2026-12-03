@@ -18,9 +18,10 @@ namespace KoopApp.Api.Infrastructure.Auditing;
 public sealed class AuditSaveChangesInterceptor(IServiceProvider services) : SaveChangesInterceptor
 {
     // Identity'nin kendi alanları: hash/damga değerleri audit'e yazılmaz. Parola hash'i sızarsa audit tablosu da saldırı hedefi olur.
+    // AccessFailedCount/LockoutEnd: her yanlış şifrede değişir (gürültü); anlamlı olay ayrıca özel eylem olarak (AccountLocked...) yazılır.
     // Kendi alanlarımız için [AuditIgnore] kullanılır (ör. ileride TC no).
     private static readonly HashSet<string> AlwaysIgnoredProperties =
-        ["PasswordHash", "SecurityStamp", "ConcurrencyStamp"];
+        ["PasswordHash", "SecurityStamp", "ConcurrencyStamp", "AccessFailedCount", "LockoutEnd"];
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {

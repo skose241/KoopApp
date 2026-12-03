@@ -13,16 +13,20 @@ namespace KoopApp.Api.Infrastructure.Auditing;
 public interface IAuditEvents
 {
     /// <param name="values">jsonb olarak NewValues'a yazılır. Hassas veri (TC vb.) KOYMAYIN.</param>
-    void Record(DbContext db, string action, string entityType, string entityId, AuditCategory category, object? values);
+    /// <param name="actorUserId">
+    /// Eylemi yapan kişiyi açıkça verir. Giriş gibi henüz kimliği doğrulanmamış akışlarda ICurrentUser boştur; bu durumda
+    /// olayın öznesi (ör. giriş yapan kullanıcı) buradan verilir. Verilmezse isteği yapan kullanıcı kullanılır.
+    /// </param>
+    void Record(DbContext db, string action, string entityType, string entityId, AuditCategory category, object? values, Guid? actorUserId = null);
 }
 
 public sealed class AuditEvents(ICurrentUser currentUser, IActingOnBehalfOf onBehalfOf) : IAuditEvents
 {
-    public void Record(DbContext db, string action, string entityType, string entityId, AuditCategory category, object? values)
+    public void Record(DbContext db, string action, string entityType, string entityId, AuditCategory category, object? values, Guid? actorUserId = null)
         => db.Add(new AuditLog
         {
             OccurredAtUtc = DateTime.UtcNow,
-            ActorUserId = currentUser.UserId,
+            ActorUserId = actorUserId ?? currentUser.UserId,
             OnBehalfOfUserId = onBehalfOf.UserId,
             Action = action,
             EntityType = entityType,

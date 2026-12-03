@@ -1,4 +1,6 @@
 using KoopApp.Api.Authorization;
+using KoopApp.Api.Features.Auth;
+using KoopApp.Api.Infrastructure.Sms;
 using KoopApp.Api.Identity;
 using KoopApp.Api.Infrastructure.Persistence;
 using KoopApp.Api.TestSupport;
@@ -26,6 +28,10 @@ public sealed class DatabaseCollection : ICollectionFixture<DatabaseFixture>
 public sealed class DatabaseFixture : IAsyncLifetime
 {
     public const string EnvironmentVariable = "KOOPAPP_TEST_DB";
+
+    public const string TestJwtKey = "yalnizca-test-icin-jwt-imza-anahtari-0123456789abcdef";
+
+    public CapturingSmsSender Sms { get; } = new();
 
     public const string TestHashKey = "yalnizca-test-icin-hash-anahtari-0123456789abcdef";
 
@@ -72,16 +78,53 @@ public sealed class DatabaseFixture : IAsyncLifetime
                 new("Database:MigrateOnStartup", "true"),
                 // Test ortamı appsettings.Development.json'u yüklemez; TC hash anahtarı burada (yalnızca test) verilir.
                 new("NationalId:HashKey", TestHashKey),
+                new("Jwt:SigningKey", TestJwtKey),
+                // Testler aynı (boş) IP'den gelir; IP sınırı ayrı bir testte düşük değerle sınanır.
+                new("RateLimiting:Auth:PermitLimit", "100000"),
             ]));
-            builder.ConfigureServices(services => services.UseTestAuthentication());
+            // Gerçek JWT şeması kullanılır; SMS göndericisi mesajları yakalar (yalnızca testte).
+            builder.ConfigureServices(services => services.AddSingleton<ISmsSender>(Sms));
         });
         _ = _factory.Services; // sunucuyu şimdi başlat
     }
 
     public HttpClient CreateClient(Guid? userId = null)
     {
-        var client = _factory!.CreateClient();
-        return userId is { } id ? client.AsUser(id) : client;
+        return WithToken(_factory!.CreateClient(), userId);
+    }
+
+    /// <summary>Kullanıcı için GERÇEK bir JWT üretir (test başlığı/sahte şema yok).</summary>
+    public HttpClient WithToken(HttpClient client, Guid? userId)
+    {
+        if (userId is { } id)
+        {
+            var (token, _) = _factory!.Services.GetRequiredService<IAccessTokenService>().Create(id);
+            client.DefaultRequestHeaders.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token);
+        }
+
+        return client;
+    }
+
+    /// <summary>
+    /// Ayrı bir sunucu: sahte saat ve/veya yapılandırma ile. Zamanı ilerleten testler ortak sunucuyu bozmasın diye
+    /// (zamana bağlı kurallar için gerçek bekleme yapılmaz).
+    /// </summary>
+    public HttpClient CreateClientWith(TimeProvider? time = null, IEnumerable<KeyValuePair<string, string?>>? overrides = null)
+    {
+        var factory = _factory!.WithWebHostBuilder(builder =>
+        {
+            if (overrides is not null)
+            {
+                builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(overrides));
+            }
+
+            if (time is not null)
+            {
+                builder.ConfigureServices(services => services.AddSingleton(time));
+            }
+        });
+        _extraFactories.Add(factory);
+        return factory.CreateClient();
     }
 
     /// <summary>
@@ -93,8 +136,7 @@ public sealed class DatabaseFixture : IAsyncLifetime
         var factory = _factory!.WithWebHostBuilder(builder =>
             builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(overrides)));
         _extraFactories.Add(factory);
-        var client = factory.CreateClient();
-        return userId is { } id ? client.AsUser(id) : client;
+        return WithToken(factory.CreateClient(), userId);
     }
 
     /// <summary>Yeni bir kapsam (scope) açar: istek gibi, kendi DbContext + interceptor'larıyla.</summary>

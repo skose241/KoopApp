@@ -1,7 +1,14 @@
 using KoopApp.Api.Authorization;
 using KoopApp.Api.Common.Cqrs;
 using KoopApp.Api.Common.Errors;
+using System.Threading.RateLimiting;
 using KoopApp.Api.Features.Access;
+using KoopApp.Api.Features.Auth;
+using KoopApp.Api.Infrastructure.OpenApi;
+using KoopApp.Api.Infrastructure.Sms;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using KoopApp.Api.Features.Me;
 using KoopApp.Api.Features.Members;
 using KoopApp.Api.Features.Members.Import;
@@ -41,10 +48,25 @@ builder.Services.AddDbContext<KoopAppDbContext>((services, options) => options
         services.GetRequiredService<AuditSaveChangesInterceptor>(),
         services.GetRequiredService<PermissionCacheInvalidationInterceptor>()));
 
-// Identity: yalnızca depolama ve yöneticiler (UserManager/RoleManager). Giriş akışı (TC+telefon+OTP, JWT) sonraki işte gelecek.
-builder.Services.AddIdentityCore<ApplicationUser>()
+// Identity: depolama, yöneticiler (UserManager/RoleManager), şifre özetleme ve kilitleme. Oturum JWT ile (aşağıda), cookie yok.
+builder.Services.AddIdentityCore<ApplicationUser>(options =>
+    {
+        // Şifre = tam 6 haneli rakam (PIN); asıl kurallar PasswordPolicyValidator'da. Karmaşıklık şartları kapalı: PIN zaten yalnızca rakamdır.
+        options.Password.RequiredLength = AuthPolicy.PinLength;
+        options.Password.RequireDigit = false;
+        options.Password.RequireLowercase = false;
+        options.Password.RequireUppercase = false;
+        options.Password.RequireNonAlphanumeric = false;
+        options.Password.RequiredUniqueChars = 1;
+
+        // 5 yanlış şifre -> 15 dk kilit (3 ardışık kilitten sonraki PIN geçersizleştirme Login handler'ında).
+        options.Lockout.AllowedForNewUsers = true;
+        options.Lockout.MaxFailedAccessAttempts = AuthPolicy.MaxFailedPasswordAttempts;
+        options.Lockout.DefaultLockoutTimeSpan = AuthPolicy.LockoutDuration;
+    })
     .AddRoles<ApplicationRole>()
-    .AddEntityFrameworkStores<KoopAppDbContext>();
+    .AddEntityFrameworkStores<KoopAppDbContext>()
+    .AddPasswordValidator<PasswordPolicyValidator>();
 
 // Yetkilendirme: izin tabanlı. Rol adıyla kontrol YOK; endpoint'ler .RequirePermission(...) kullanır.
 builder.Services.AddMemoryCache();
@@ -58,11 +80,57 @@ builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProv
 builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
 builder.Services.AddAuthorization();
 
-// TODO(JWT işi): Aşağıdaki geçici şema JwtBearer (+ refresh token akışı) ile değiştirilecek.
-// Şimdilik hiçbir istek kimlik doğrulanmış sayılmaz: korumalı uçlar 401 döner.
-builder.Services.AddAuthentication(PlaceholderAuthenticationHandler.SchemeName)
-    .AddScheme<Microsoft.AspNetCore.Authentication.AuthenticationSchemeOptions, PlaceholderAuthenticationHandler>(
-        PlaceholderAuthenticationHandler.SchemeName, _ => { });
+// Kimlik doğrulama: JWT Bearer (kısa ömürlü access token) + veritabanında özetlenmiş refresh token (Features/Auth).
+builder.Services.AddOptions<JwtOptions>().BindConfiguration(JwtOptions.SectionName);
+builder.Services.AddOptions<AuthRateLimitOptions>().BindConfiguration(AuthRateLimitOptions.SectionName);
+builder.Services.AddSingleton(TimeProvider.System); // testler zamana bağlı kuralları (OTP süresi, bekleme) sahte saatle sınasın
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJwtBearer();
+// Ayarlar tembel okunur (yapılandırma testlerde geçersiz kılınabilsin; anahtar yoksa açılışta SecurityStartupCheck durdurur).
+builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+    .Configure<IOptions<JwtOptions>, TimeProvider>((options, jwt, time) => JwtBearerSetup.Configure(options, jwt.Value, time));
+builder.Services.AddSingleton<IAccessTokenService, AccessTokenService>();
+builder.Services.AddScoped<IAuthSessionIssuer, AuthSessionIssuer>();
+builder.Services.AddSingleton<IKeyedHasher, KeyedHasher>();
+builder.Services.AddScoped<BootstrapAdminSeeder>();
+builder.Services.AddOptions<BootstrapAdminOptions>().BindConfiguration(BootstrapAdminOptions.SectionName);
+
+// SMS: gerçek sağlayıcı Faz 5'te. Şimdilik yalnızca geliştirme/test konsol göndericisi; diğer ortamlarda hiçbiri kayıtlı değilse
+// uygulama AÇILMAZ (SecurityStartupCheck) — OTP'nin sessizce hiç gitmemesi daha kötüdür.
+if (builder.Environment.IsDevelopment() || builder.Environment.IsEnvironment("Testing"))
+{
+    builder.Services.AddSingleton<ISmsSender, DevelopmentConsoleSmsSender>();
+}
+
+// Auth uç noktaları için IP başına sabit pencere sınırı (deneme/SMS kötüye kullanımını kısıtlar).
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.AddPolicy(AuthEndpoints.RateLimitPolicy, httpContext =>
+    {
+        var limits = httpContext.RequestServices.GetRequiredService<IOptions<AuthRateLimitOptions>>().Value;
+        // Not: ters vekil (Caddy) arkasında RemoteIpAddress vekilin adresi olur; ForwardedHeaders yapılandırması Faz 7'de (README).
+        return RateLimitPartition.GetFixedWindowLimiter(
+            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = limits.PermitLimit,
+                Window = TimeSpan.FromSeconds(limits.WindowSeconds),
+                QueueLimit = 0,
+            });
+    });
+    options.OnRejected = async (context, cancellationToken) =>
+    {
+        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter = ((int)retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        await context.HttpContext.Response.WriteAsJsonAsync(
+            new Microsoft.AspNetCore.Mvc.ProblemDetails { Status = StatusCodes.Status429TooManyRequests, Title = "Çok sık istek. Lütfen biraz bekleyin." },
+            options: null, contentType: "application/problem+json", cancellationToken: cancellationToken);
+    };
+});
 
 // KVKK: TC şifreleme (Data Protection; anahtar halkası veritabanında kalıcı) ve arama hash'i.
 // DİKKAT: Data Protection anahtarları (tablo DataProtectionKeys) kaybolursa şifreli TC'ler ÇÖZÜLEMEZ; yedekleri bkz. backend/README.md.
@@ -89,7 +157,11 @@ builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(options =>
     options.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict);
 
-builder.Services.AddOpenApi();
+builder.Services.AddOpenApi(options =>
+{
+    options.AddDocumentTransformer<BearerSecuritySchemeTransformer>();
+    options.AddOperationTransformer<BearerSecuritySchemeTransformer>();
+});
 
 // CORS: yalnızca geliştirmede Vite dev sunucusuna izin. Canlı için ayrıca yapılandırılacak.
 const string DevCorsPolicy = "DevCors";
@@ -110,9 +182,11 @@ if (app.Environment.IsDevelopment())
     app.MapScalarApiReference(); // /scalar/v1
 }
 
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapAuthEndpoints();
 app.MapSystemEndpoints();
 app.MapAccessEndpoints();
 app.MapMeEndpoints();

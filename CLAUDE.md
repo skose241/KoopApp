@@ -165,6 +165,11 @@ Bu projedeki amaç şu şekildedir:
 ### Kimlik Doğrulama
 * Üyelik kayıtları Excel'den import edilip TC no + telefon no eşleşmesiyle ilk giriş; tek seferlik OTP (SMS) sonrası kullanıcı kendi şifresini belirler; sonraki girişlerde şifre + "şifremi unuttum" durumunda tekrar OTP
 * Giriş sonrası oturum JWT + refresh token ile sürdürülür.
+* **Giriş tanımlayıcısı TC kimlik no'dur** (personel dahil herkes). Telefon yalnızca OTP'nin gideceği yerdir; bir ailede tek çiftçi hesabı olduğu için her telefon tek bir üyeye aittir. *(2026-12-03)*
+* **Şifre = 6 haneli, yalnızca rakam (PIN)**, tüm kullanıcılar için. *(2026-12-03, kullanıcı kararı)*
+  * Kolay PIN'ler reddedilir: aynı haneler, ardışık/tekrarlı desenler, doğum yılı biçimi (19xx/20xx ile başlayan), kişinin TC'si veya telefonunun parçası.
+  * 5 yanlış denemede 15 dk kilit; **3 ardışık kilitten sonra PIN geçersiz olur** ve yalnızca OTP ile yeni PIN belirlenerek girilebilir.
+  * **Neden:** Köydeki kullanıcılar için kolay kullanım. 6 haneli PIN'in güvenliği deneme sınırlarına dayandığı için kilit kuralları sıkı tutulur.
 
 ---
 

@@ -19,8 +19,6 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\KoopApp.Api\KoopApp.Api.csproj" />
     <!-- Test kimlik doğrulama şeması birim test projesiyle paylaşılır (bağlantı olarak, kopya değil). -->
-    <Compile Include="..\KoopApp.Api.Tests\Support\TestAuthHandler.cs" Link="Support\TestAuthHandler.cs" />
-    <Compile Include="..\KoopApp.Api.Tests\Support\TestAuthExtensions.cs" Link="Support\TestAuthExtensions.cs" />
     <Compile Include="..\KoopApp.Api.Tests\Support\FakeNationalId.cs" Link="Support\FakeNationalId.cs" />
     <Compile Include="..\KoopApp.Api.Tests\Support\MemberWorkbookBuilder.cs" Link="Support\MemberWorkbookBuilder.cs" />
   </ItemGroup>

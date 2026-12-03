@@ -172,10 +172,11 @@ public class MemberImportTests(DatabaseFixture fixture)
         var protector = scope.ServiceProvider.GetRequiredService<INationalIdProtector>();
         var db = scope.ServiceProvider.GetRequiredService<KoopAppDbContext>();
         var hash = protector.ComputeLookupHash(tc);
-        var member = await db.Members.SingleAsync(m => m.NationalIdHash == hash);
+        // TC artık kullanıcı seviyesinde saklanır (üyenin hesabında).
+        var member = await db.Members.Include(m => m.User).SingleAsync(m => m.User!.NationalIdHash == hash);
         Assert.Equal(code, member.MemberCode);
-        Assert.Equal(tc, protector.Decrypt(member.NationalIdEncrypted));
-        Assert.NotEqual(tc, member.NationalIdEncrypted);
+        Assert.Equal(tc, protector.Decrypt(member.User!.NationalIdEncrypted!));
+        Assert.NotEqual(tc, member.User.NationalIdEncrypted);
         Assert.NotEqual(hash, protector.ComputeLookupHash(FakeNationalId.Create()));
     }
 
