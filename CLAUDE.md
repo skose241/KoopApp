@@ -25,7 +25,7 @@ Bu proje köydeki tarım kooperatifi için düşünülmüştür. Kooperatifin i�
 * Çiftçilerin isteğine göre her ay sözleşmeli olduğu yem firmasından yem satışı yapar. Dağıtım yapacak olan tırlardan yemi, köylüye kooperatif çalışanları dağıtır.
 * Tarımda kullanılması amacıyla gübre/ilaç satışı yapar.
 * Tarım için sulama sistemini de kooperatif üstlenmektedir. Su hizmeti saatlik olarak verilmektedir ve kooperatif tarafından bir üst sınır vardır.
-  * **Çiftçi başı sınır:** Her çiftçinin bir seferde kullanabileceği en fazla saat (örn. 4 saat). Bu süre aralıksız kullanılır.
+  * **Çiftçi başı sınır (iki katmanlı):** (1) Tek seferlik sınır: bir seferde kullanılabilecek en fazla saat (örn. 4 saat), aralıksız kullanılır. (2) Aylık toplam sınır: bir çiftçinin ay içindeki toplam sulama saati (örn. 15 saat/ay).
   * **Birden fazla havuz vardır.** Her havuzun kendi kapasitesi (örn. 10 saatte boşalır) ve dolum süresi vardır. Kapasite dolunca, örneğin 2 çiftçiden sonra, ara verilir ve havuz doldurulur.
   * **Dolum süresi tahminidir:** Havuzlar güneş paneliyle doldurulur. Bulutlu havalarda dolum 1-2 saat uzayabilir. Bu yüzden sistem dolum süresini kesin değil, tahmini bir değer olarak tutar ve çalışan gerçekleşen duruma göre takvimi kaydırabilir.
   * **Rezervasyon aralığı:** Bir çiftçi, iki rezervasyonu arasında kooperatifin belirlediği kadar gün olacak şekilde başvurabilir (örn. 10 gün / 2 hafta).
@@ -34,7 +34,7 @@ Bu proje köydeki tarım kooperatifi için düşünülmüştür. Kooperatifin i�
   * Bu çalışma düzenini (çiftçi başı sınır, havuz kapasiteleri, tahmini dolum süreleri, rezervasyon aralığı, bölge kısıtları) **kooperatif sisteme kendisi girer** ve değiştirebilir. Sabit kodlanmamalıdır.
 * Tarım için ayrıca kendi makinaları vardır ve çiftçinin kullanımı için hazırda beklemektedir. Talep+onay usulü çalışır.
 * Aynı zamanda kooperatife bağlı bir alışveriş merkezi vardır ve burada; aldığı malzemeler için sözleşmeli olduğu firmalar, malzemeyi kendisi indirir.
-* Alışveriş merkezinde veresiye ve borç olarak nakit yardımı seçeneği de mevcuttur. Bu yardımlar, çiftçinin ileriki ayından kesilir. Eksi bakiye de gene ileriki döneme aktarılır.
+* Alışveriş merkezinde veresiye ve borç olarak nakit yardımı seçeneği de mevcuttur. Bu yardımlar, çiftçinin ileriki ayından kesilir. Eksi bakiye de gene ileriki döneme aktarılır. Nakit borç iki adımlıdır: muhasebe onaylar, kasiyer kasadan öder.
 * Kooperatife bağlı depo bulunmaktadır. Burada fazladan yem/gübre vs tutulmakta ve çiftçinin talebi sonrası kişiye özel satışı yapılmaktadır.
 * Kooperatif vereceği her hizmetin hangi dönemlerde alınabileceğini kendisi belirlemektedir.
 * Her ay sonunda çiftçi; satmış olduğu sütten gelen kazancından kooperatiften aldığı hizmet bedelinin düşmesi ile kalan kadar para alır.
@@ -175,6 +175,7 @@ Bu kurallar kod yazılırken her ajan tarafından uyulması gereken kurallardır
   * **Neden:** Kayan noktalı sayılar kuruş hatası üretir; hakediş hesabında çiftçiye eksik/fazla ödeme yapılmasına yol açar.
 * **Fiyat geçmişi:** Fiyatlar asla üzerine yazılmaz. Her fiyat kaydı "geçerlilik başlangıç tarihi" ile yeni bir satır olarak eklenir.
   * **Neden:** Fiyat grafiği ve geçmiş aylar için yapılan hakediş hesabı, o tarihte geçerli olan fiyata ihtiyaç duyar.
+  * **Hesaplamada kullanılacak fiyat:** Her süt/hizmet kaydı, **kendi tarihinde geçerli olan fiyatla** hesaplanır. Ay ortasında fiyat değişirse ayın iki parçası farklı fiyatlarla hesaplanır.
 * **KVKK — TC kimlik no:** Veritabanında şifreli saklanır. Aramalar için ayrıca hash'i tutulur. Loglara TC no yazılmaz.
   * **Neden:** TC kimlik no kişisel veridir ve KVKK kapsamında korunması zorunludur. Sunucunun Türkiye'de olması bu açıdan da doğru bir seçimdir.
 * **Offline eşitleme:** Mobilde offline girilen veriler (özellikle süt kayıtları) sunucuya gönderilirken çift kayıt ve çakışma oluşmamalıdır. Her kayıt istemcide üretilen benzersiz bir kimlik taşır; eşitleme akışı baştan tasarlanır.

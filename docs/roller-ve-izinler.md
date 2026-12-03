@@ -23,8 +23,8 @@
 | --- | --- |
 | **Çiftçi** | Kooperatif üyesi. Kendi süt, kazanç, borç ve talep bilgilerini görür, talep oluşturur. (Mobil) |
 | **Çalışan** | Günlük süt verisini girer, talepleri onaylar/yerleştirir, çiftçi adına işlem yapar, depo teslimatlarını yapar. (Mobil + web) |
-| **Kasiyer** | Alışveriş merkezinde veresiye satışları sisteme girer. (Web/mobil) |
-| **Muhasebe** | Sözleşme ve fiyat verilerini girer, nakit borç verir, hakedişi hazırlar, mali kayıtları düzeltir. (Web) |
+| **Kasiyer** | Alışveriş merkezinde veresiye satışları girer; muhasebenin onayladığı nakit borcu kasadan öder ve fişini girer. (Web/mobil) |
+| **Muhasebe** | Sözleşme ve fiyat verilerini girer, nakit borcu onaylar, hakedişi hazırlar, mali kayıtları düzeltir. (Web) |
 | **Yönetim Kurulu** | Raporları ve tüm mali verileri görür, aylık hakedişi onaylayıp kesinleştirir, kooperatif kurallarını belirler. (Web) |
 | **Admin** | Teknik sorumlu. Kullanıcı/rol yönetimi ve sistem ayarları. Mali veriye erişimi yoktur. (Web) |
 
@@ -76,11 +76,14 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Alışveriş/borç hareketlerini görme | 👤 | | ✅ ² | ✅ | ✅ | |
 | Alışveriş (veresiye) işlemi girme | | | ✅ | | | |
-| Nakit borç (avans) verme | | | | ✅ | | |
+| Nakit borç (avans) onaylama | | | | ✅ | | |
+| Onaylanmış nakit borcu ödeme (fiş girme) ⁴ | | | ✅ | | | |
 | Depo stoğunu görme | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |
 | Stok giriş/çıkış kaydı | | ✅ | | ✅ | | |
 
 ² Kasiyer yalnızca kendi girdiği alışveriş işlemlerini görür.
+
+⁴ Kasiyer yalnızca muhasebenin onayladığı bir nakit borç talebini ödeyebilir; onaysız nakit borç girilemez. Ödenen tutar onaylanan tutarı aşamaz.
 
 ### Hakediş ve raporlar
 
@@ -104,6 +107,6 @@
 ## Alınan kararlar (2026-12-03)
 * Süt kaydı düzeltme: çalışan kendi girdiğini aynı gün içinde düzeltir; sonrasında yalnızca muhasebe düzeltir.
 * Hakediş: muhasebe hazırlar, yönetim kurulu onaylar; onaylanan ay kilitlenir.
-* Alışveriş merkezi için ayrı **Kasiyer** rolü; nakit borcu muhasebe verir.
+* Alışveriş merkezi için ayrı **Kasiyer** rolü. Nakit borç iki adımlı: **muhasebe onaylar, kasiyer kasadan öder** ve fişi girer.
 * Admin mali verilere erişemez; yalnızca teknik yönetim yapar.
 * Çıkar çatışması kuralı **uygulanmaz**: yetkisi olan kişi kendisiyle ilgili işlemi de yapabilir. Denetim işlem kaydı (audit) ile sağlanır.

@@ -17,3 +17,6 @@ web/.env.local
 # Log ve test kapsam raporları
 *.log
 web/coverage/
+
+# Kooperatife ait örnek/gerçek veri dosyaları (kişisel veri içerebilir, repoya gönderilmez)
+kooperatif-ornek.xlsx

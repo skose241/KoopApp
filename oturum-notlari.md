@@ -54,17 +54,20 @@ En yeni oturum en üstte yer alır.
 - Faz 0 PR'ı (#1) CI'dan geçti, kullanıcı tarafından `main`'e birleştirildi; `faz-0-iskelet` dalı silindi.
 - **Faz 1 başladı** (dal `faz-1-roller`). **Rol ve izin modeli onaylandı** → `docs/roller-ve-izinler.md`:
   - Yetki kontrolü hep **izin** üzerinden; rol = izin paketi. Bir kişi birden fazla role sahip olabilir.
-  - Yeni rol: **Kasiyer** (veresiye satış girer). Nakit borcu muhasebe verir.
+  - Yeni rol: **Kasiyer** (veresiye satış girer). Nakit borç iki adımlı: **muhasebe onaylar, kasiyer kasadan öder**.
   - Süt kaydı: çalışan aynı gün içinde düzeltir, sonrasında yalnızca muhasebe.
   - Hakediş: muhasebe hazırlar, **yönetim kurulu onaylar**, ay kilitlenir; sonraki düzeltmeler yeni aya düzeltme kaydı olarak girer.
   - **Admin mali veriye erişemez**, yalnızca teknik yönetim.
   - Çıkar çatışması kuralı **kaldırıldı** (bazı işleri tek kişi yürütüyor, onaylayacak ikinci kişi yok). Denetim, her değişikliğin audit kaydına düşmesiyle sağlanıyor.
 
 ### Açık konular / Sıradaki adımlar
-- **Faz 1 devamı:** kullanıcıdan örnek üye Excel'i (gerçek TC'ler değiştirilmiş) istenecek → içe aktarma formatı buna göre.
-- Faz 1 kodlama sırası: izin/rol altyapısı + audit → kullanıcı/üye varlıkları → giriş (TC + telefon + OTP, JWT) → Excel içe aktarma → web'de giriş ekranı ve kullanıcı/rol yönetimi.
-- Veritabanı şemasının (varlıklar: Çiftçi, Süt kaydı, Yem/Gübre/İlaç siparişi, Su rezervasyonu, Makine talebi, Alışveriş/Borç, Depo stoğu, Sözleşme/Fiyat geçmişi, Dönem tanımları) taslağı.
-- İzin tabanlı rol modelinin detaylandırılması.
-- Aylık hakediş hesaplamasının kurallarının netleştirilmesi (eksi bakiye devri, borç kesintisi sırası).
-- Netleşmemiş sorular: alışveriş merkezinde ürün açıklamasının kaç ay sonra silineceği.
+- **Örnek Excel geldi:** `kooperatif-ornek.xlsx` (gitignore'da, kişisel veri içerebilir). Analizi `docs/ornek-veri-analizi.md` dosyasında: 7 sayfa, üye içe aktarma sütunları, hakediş formülü (Faz 3'te kabul testi olacak). Excel'e göre alınan kararlar:
+  - Sulama: hem tek seferlik (örn. 4 saat) hem aylık toplam (örn. 15 saat/ay) sınır.
+  - Nakit borç: muhasebe onaylar, kasiyer öder (rol belgesi ve izinler güncellendi).
+  - Fiyat: her kayıt kendi tarihindeki geçerli fiyatla hesaplanır.
+  - Çalışanlar tek "Çalışan" rolünde (görev ayrımı izinlere yansımaz).
+  - Market ürün açıklaması: bir sonraki ay temizlenir, tutar kalır (Excel'deki nota göre — önceki açık soru kapandı).
+- **Devam eden:** backend-agent izin/rol altyapısı + audit işini yapıyor (dal `faz-1-roller`).
+- Faz 1 kodlama sırası: izin/rol altyapısı + audit → üye varlığı + Excel içe aktarma → giriş (TC + telefon + OTP, JWT) → web'de giriş ekranı ve kullanıcı/rol yönetimi.
+- Veritabanı şemasının (varlıklar: Süt kaydı, Yem/Gübre/İlaç siparişi, Su rezervasyonu, Makine talebi, Alışveriş/Borç, Depo stoğu, Sözleşme/Fiyat geçmişi, Dönem tanımları) ilgili fazlarda tasarlanması.
 - Su için ertelenen sorular (acil değil, su rezervasyonu kodlanırken kodun o anki durumuna göre karar verilecek): Çiftçi başvururken tercih ettiği gün/saat aralığını belirtebilecek mi? Havuz takvimi kayınca etkilenen çiftçilere otomatik SMS gidecek mi?
