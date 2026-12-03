@@ -1043,6 +1043,53 @@
         ]
       }
     },
+    "/api/users/phone-change-lookup": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Telefonu değişecek kişiyi (üye ya da personel) ad, üye kodu ya da tam TC ile ara. En fazla 20 sonuç; boş aramada sonuç yok; telefon/rol yok.",
+        "operationId": "PhoneChangeLookup",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PhoneChangeLookupItem"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/users/{id}/phone-change/start": {
       "post": {
         "tags": [
@@ -1900,6 +1947,44 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "PhoneChangeLookupItem": {
+        "required": [
+          "userId",
+          "fullName",
+          "nationalIdMasked",
+          "memberCode",
+          "accountActivated",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "nationalIdMasked": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "memberCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "accountActivated": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
           }
         }
       },

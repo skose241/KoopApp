@@ -29,6 +29,7 @@
 10. **Telefon değişikliği** *(2026-12-03, kullanıcı kararı)*: Ayrı bir izindir (Çalışan, Muhasebe); **Admin'de yoktur**. Kişinin telefonu yalnızca bu izinle değiştirilir (üye düzenleme ekranından değiştirilemez).
     * **Aktif hesapta:** yeni telefona SMS kodu gider, kod girilince değişiklik geçerli olur. Eski telefona "numaranız değiştirildi; siz yapmadıysanız kooperatife bildirin" SMS'i gider. Değişiklikten sonra **72 saat** boyunca yeni telefonla "PIN'imi unuttum" kullanılamaz; mevcut PIN çalışmaya devam eder.
     * **Henüz aktive edilmemiş hesapta:** değişiklik hemen geçerli olur (yeni telefona SMS kodu doğrulaması yine yapılır).
+    * Telefon değiştirme yetkisi olan, telefonu değişecek kişiyi (üye ya da personel) ad ve maskeli TC ile arayabilir; rol ve hesap ayrıntılarını görmez.
     * **Neden:** Değişikliği yapan personel numarayı kendi telefonuyla değiştirirse SMS kodu ona gelir. Bekleme süresi ve eski telefona giden bildirim, gerçek sahibinin durumu fark edip itiraz etmesine zaman tanır.
 
 ## Roller

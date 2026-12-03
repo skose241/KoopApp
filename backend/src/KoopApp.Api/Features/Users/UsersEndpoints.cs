@@ -6,6 +6,7 @@ using KoopApp.Api.Features.Users.CreateStaffAccount;
 using KoopApp.Api.Features.Users.GetUser;
 using KoopApp.Api.Features.Users.ListUsers;
 using KoopApp.Api.Features.Users.PhoneChange;
+using KoopApp.Api.Features.Users.PhoneChangeLookup;
 using KoopApp.Api.Features.Users.RemoveRole;
 using KoopApp.Api.Features.Users.RoleProposals;
 using KoopApp.Api.Features.Users.SetUserActive;
@@ -99,6 +100,15 @@ public static class UsersEndpoints
             .RequirePermission(Permissions.MembersRecordsDeactivate);
 
         // --- Telefon değişikliği (Members.Phone.Change = Çalışan, Muhasebe; Admin'de YOK) ---
+        users.MapGet("/phone-change-lookup", async (
+                IQueryHandler<PhoneChangeLookupQuery, IReadOnlyList<PhoneChangeLookupItem>> handler,
+                CancellationToken cancellationToken, string? search = null) =>
+                TypedResults.Ok(await handler.HandleAsync(new PhoneChangeLookupQuery(search), cancellationToken)))
+            .WithName("PhoneChangeLookup")
+            .WithSummary("Telefonu değişecek kişiyi (üye ya da personel) ad, üye kodu ya da tam TC ile ara. En fazla 20 sonuç; boş aramada sonuç yok; telefon/rol yok.")
+            .Produces<IReadOnlyList<PhoneChangeLookupItem>>().Produces(StatusCodes.Status400BadRequest)
+            .RequirePermission(Permissions.MembersPhoneChange);
+
         users.MapPost("/{id:guid}/phone-change/start", async (
                 Guid id, StartPhoneChangeRequest r,
                 ICommandHandler<StartPhoneChangeCommand, UserResult<PhoneChangeStarted>> handler, CancellationToken cancellationToken) =>

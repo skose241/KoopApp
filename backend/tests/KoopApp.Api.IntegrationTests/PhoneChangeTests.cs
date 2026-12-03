@@ -332,4 +332,48 @@ public class PhoneChangeTests(DatabaseFixture fixture) : UserManagementTestBase(
             .Where(a => a.EntityType == "Member" && a.Action == AuditActions.Updated && a.ActorUserId == employee.UserId).ToListAsync());
         Assert.DoesNotContain(memberUpdate, a => (a.NewValues ?? "").Contains(newPhone[1..]));
     }
+
+    [Fact]
+    public async Task Lookup_FindsMembersAndStaff_NarrowFieldsOnly_EmptySearchReturnsNothing()
+    {
+        var employee = await CreatePersonAsync([Roles.Employee]);
+        var staff = await CreatePersonAsync([Roles.Cashier]); // üye olmayan personel
+        var member = await CreatePersonAsync([Roles.Farmer], member: true);
+        using var client = ClientOf(employee);
+
+        foreach (var (person, isMember) in new[] { (staff, false), (member, true) })
+        {
+            var raw = await client.GetStringAsync($"/api/users/phone-change-lookup?search={person.NationalId}");
+            var item = Assert.Single(System.Text.Json.JsonSerializer.Deserialize<List<KoopApp.Api.Features.Users.PhoneChangeLookup.PhoneChangeLookupItem>>(raw, Web)!);
+            Assert.Equal(person.UserId, item.UserId);
+            Assert.Equal(isMember, item.MemberCode is not null);
+            Assert.True(item.AccountActivated);
+            Assert.Matches(@"^\d{3}\*{6}\d{2}$", item.NationalIdMasked!);
+            Assert.DoesNotContain(person.NationalId, raw, StringComparison.Ordinal);
+            Assert.DoesNotContain(person.PhoneLocal[1..], raw, StringComparison.Ordinal);
+            Assert.DoesNotContain("phone", raw, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("role", raw, StringComparison.OrdinalIgnoreCase);
+            Assert.DoesNotContain("proposal", raw, StringComparison.OrdinalIgnoreCase);
+        }
+
+        Assert.Equal("[]", await client.GetStringAsync("/api/users/phone-change-lookup"));
+        Assert.Equal("[]", await client.GetStringAsync("/api/users/phone-change-lookup?search=%20%20"));
+    }
+
+    [Fact]
+    public async Task Lookup_IsForbidden_ForAdminAndOthers_AndCapsResults()
+    {
+        foreach (var role in new[] { Roles.Admin, Roles.Board, Roles.Cashier, Roles.Farmer })
+        {
+            using var c = ClientOf(await CreatePersonAsync([role]));
+            Assert.Equal(HttpStatusCode.Forbidden, (await c.GetAsync("/api/users/phone-change-lookup?search=a")).StatusCode);
+        }
+
+        using var anonymous = Fixture.CreateClient();
+        Assert.Equal(HttpStatusCode.Unauthorized, (await anonymous.GetAsync("/api/users/phone-change-lookup?search=a")).StatusCode);
+
+        using var accounting = ClientOf(await CreatePersonAsync([Roles.Accounting]));
+        var list = await accounting.GetFromJsonAsync<List<KoopApp.Api.Features.Users.PhoneChangeLookup.PhoneChangeLookupItem>>("/api/users/phone-change-lookup?search=Test", Web);
+        Assert.InRange(list!.Count, 1, 20);
+    }
 }
