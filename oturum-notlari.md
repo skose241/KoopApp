@@ -99,6 +99,7 @@ En yeni oturum en üstte yer alır.
 
 **Sonraya kalan teknik ayrıntılar**
 - Eski OTP / refresh / `LoginThrottles` kayıtlarının periyodik temizliği (Hangfire).
+- SMS kotası dolunca kullanıcı sessizce SMS almıyor (güvenlik gereği). Faz 5'te arayüze "kod gelmediyse bir süre sonra tekrar deneyin" notu eklenmeli.
 - Gerçek SMS gönderimi arka planda olmalı (yanıt süresi farkı numaralandırmaya yol açmasın) — Faz 5.
 - Mobilde ağ kesintisinde refresh tekrarına kısa tolerans — mobil fazında karar.
 - Audit görüntüleme ekranında "Audit.View.All teknik kayıtları da kapsar" kuralı; alışveriş/borç görüntüleme izinleri Faz 3'te gerekirse ayrılır; nakit borcun onay→ödeme durum geçişleri Faz 3'te.

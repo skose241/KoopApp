@@ -30,6 +30,26 @@ public class ImportGateTests
     }
 }
 
+internal static class XlsxTestPackage
+{
+    /// <summary>Asgari geçerli OOXML iskeleti (kök ilişki, çalışma kitabı, çalışma kitabı ilişkisi) + verilen yolda tek sayfa yazar.</summary>
+    public static void Write(System.IO.Compression.ZipArchive zip, string sheetPath, Action<Stream> writeSheet, string? workbookTarget = null)
+    {
+        void Text(string name, string content)
+        {
+            using var w = new StreamWriter(zip.CreateEntry(name).Open(), new System.Text.UTF8Encoding(false));
+            w.Write(content);
+        }
+
+        Text("_rels/.rels", """<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>""");
+        Text("xl/workbook.xml", """<?xml version="1.0"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>""");
+        var target = workbookTarget ?? sheetPath["xl/".Length..];
+        Text("xl/_rels/workbook.xml.rels", $"""<?xml version="1.0"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="{target}"/></Relationships>""");
+        using var s = zip.CreateEntry(sheetPath, System.IO.Compression.CompressionLevel.SmallestSize).Open();
+        writeSheet(s);
+    }
+}
+
 public class XlsxSafetyInspectorTests
 {
     private static MemoryStream Zip(Action<System.IO.Compression.ZipArchive> fill)
@@ -61,10 +81,10 @@ public class XlsxSafetyInspectorTests
     {
         byte[] Sheet(int rows) => System.Text.Encoding.UTF8.GetBytes($"""<worksheet><dimension ref="A1:G{rows}"/></worksheet>""");
 
-        using var ok = Zip(z => { using var s = z.CreateEntry("xl/worksheets/sheet1.xml").Open(); s.Write(Sheet(XlsxSafetyInspector.MaxDimensionRows)); });
+        using var ok = Zip(z => XlsxTestPackage.Write(z, "xl/worksheets/sheet1.xml", s => s.Write(Sheet(XlsxSafetyInspector.MaxDimensionRows))));
         XlsxSafetyInspector.Inspect(ok);
 
-        using var bad = Zip(z => { using var s = z.CreateEntry("xl/worksheets/sheet1.xml").Open(); s.Write(Sheet(XlsxSafetyInspector.MaxDimensionRows + 1)); });
+        using var bad = Zip(z => XlsxTestPackage.Write(z, "xl/worksheets/sheet1.xml", s => s.Write(Sheet(XlsxSafetyInspector.MaxDimensionRows + 1))));
         Assert.Throws<BadRequestException>(() => XlsxSafetyInspector.Inspect(bad));
     }
 
@@ -186,13 +206,12 @@ public class DataProtectionCertificateTests : IDisposable
 
 public class XlsxRowCountInspectionTests
 {
-    private static MemoryStream SheetZip(Action<Stream> writeSheet)
+    private static MemoryStream SheetZip(Action<Stream> writeSheet, string sheetPath = "xl/worksheets/sheet1.xml", string? workbookTarget = null)
     {
         var stream = new MemoryStream();
         using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
         {
-            using var s = zip.CreateEntry("xl/worksheets/sheet1.xml", System.IO.Compression.CompressionLevel.SmallestSize).Open();
-            writeSheet(s);
+            XlsxTestPackage.Write(zip, sheetPath, writeSheet, workbookTarget);
         }
 
         stream.Position = 0;
@@ -271,5 +290,161 @@ public class XlsxRowCountInspectionTests
         using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(bytes));
         var expanded = zip.Entries.Sum(e => e.Length);
         Assert.True(expanded < XlsxSafetyInspector.MaxUncompressedBytes / 2, $"açılmış boyut {expanded} bayt; sınırın yarısını geçmemeli");
+    }
+
+    // ---- sayfa yolu çözümleme (xl/worksheets/ varsayımına bağlı değil) ----
+
+    [Fact]
+    public void OversizedSheetUnderCustomPath_IsRejected()
+    {
+        using var stream = SheetZip(s => WriteRows(s, XlsxSafetyInspector.MaxDimensionRows + 1, dimension: null), "xl/custom/s1.xml");
+
+        Assert.Throws<KoopApp.Api.Common.Errors.BadRequestException>(() => XlsxSafetyInspector.Inspect(stream));
+    }
+
+    [Fact]
+    public void OversizedSheetUnderCustomPath_WithLyingDimension_IsRejected()
+    {
+        using var stream = SheetZip(s => WriteRows(s, 1000, dimension: "A1:G9999999"), "xl/custom/s1.xml");
+
+        Assert.Throws<KoopApp.Api.Common.Errors.BadRequestException>(() => XlsxSafetyInspector.Inspect(stream));
+    }
+
+    [Fact]
+    public void OversizedRowsInUnreferencedXmlUnderXl_AreRejected()
+    {
+        // Ek önlem: çözümlemede yer almayan xl/ altındaki .xml dosyası da <row> bütçesine sayılır.
+        var stream = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            XlsxTestPackage.Write(zip, "xl/worksheets/sheet1.xml", s => WriteRows(s, 5, dimension: null));
+            using var extra = zip.CreateEntry("xl/other/hidden.xml").Open();
+            WriteRows(extra, XlsxSafetyInspector.MaxDimensionRows + 1, dimension: null);
+        }
+
+        stream.Position = 0;
+        Assert.Throws<KoopApp.Api.Common.Errors.BadRequestException>(() => XlsxSafetyInspector.Inspect(stream));
+    }
+
+    [Fact]
+    public void LegitimateWorkbookWithSheetUnderCustomPath_IsAccepted_AndClosedXmlCanReadIt()
+    {
+        var original = new TestSupport.MemberWorkbookBuilder().AddMember("AAA-001", "10000000146", "Ad", "05550000001").Build();
+        var moved = MoveSheet(original, "xl/custom/s1.xml");
+
+        using (var stream = new MemoryStream(moved))
+        {
+            XlsxSafetyInspector.Inspect(stream);
+        }
+
+        using var wb = new ClosedXML.Excel.XLWorkbook(new MemoryStream(moved));
+        var ws = wb.Worksheets.Last(); // üye listesi sayfası (taşınan)
+        Assert.True(ws.LastRowUsed()!.RowNumber() >= 2); // gerçekten okundu: başlık + üye satırı
+        Assert.Contains(ws.CellsUsed(), c => c.GetString() == "AAA-001");
+    }
+
+    [Fact]
+    public void MissingWorkbookRels_IsRejected()
+    {
+        var bytes = MutateZip(new TestSupport.MemberWorkbookBuilder().AddMember("AAA-001", "10000000146", "Ad", "05550000001").Build(),
+            (name, _) => name == "xl/_rels/workbook.xml.rels" ? null : Array.Empty<byte>());
+
+        Assert.Throws<KoopApp.Api.Common.Errors.BadRequestException>(() => XlsxSafetyInspector.Inspect(new MemoryStream(bytes)));
+    }
+
+    [Fact]
+    public void BrokenWorkbookRels_IsRejected()
+    {
+        var bytes = MutateZip(new TestSupport.MemberWorkbookBuilder().AddMember("AAA-001", "10000000146", "Ad", "05550000001").Build(),
+            (name, _) => name == "xl/_rels/workbook.xml.rels" ? "<Relationships><Relationship Id=\"rId1\""u8.ToArray() : Array.Empty<byte>());
+
+        Assert.Throws<KoopApp.Api.Common.Errors.BadRequestException>(() => XlsxSafetyInspector.Inspect(new MemoryStream(bytes)));
+    }
+
+    [Fact]
+    public void RelationshipTargetMissingFromZip_IsRejected()
+    {
+        using var stream = SheetZip(s => WriteRows(s, 3, dimension: null), "xl/worksheets/sheet1.xml", workbookTarget: "worksheets/yok.xml");
+
+        Assert.Throws<KoopApp.Api.Common.Errors.BadRequestException>(() => XlsxSafetyInspector.Inspect(stream));
+    }
+
+    [Theory]
+    [InlineData("../../etc/s1.xml")]
+    [InlineData("../../../s1.xml")]
+    [InlineData("C:/s1.xml")]
+    [InlineData("..\\s1.xml")]
+    public void RelationshipTargetEscapingThePackage_IsRejected(string target)
+    {
+        using var stream = SheetZip(s => WriteRows(s, 3, dimension: null), "xl/worksheets/sheet1.xml", workbookTarget: target);
+
+        Assert.Throws<KoopApp.Api.Common.Errors.BadRequestException>(() => XlsxSafetyInspector.Inspect(stream));
+    }
+
+    [Fact]
+    public void SheetRelationshipIdNotInRels_IsRejected()
+    {
+        var bytes = MutateZip(new TestSupport.MemberWorkbookBuilder().AddMember("AAA-001", "10000000146", "Ad", "05550000001").Build(),
+            (name, content) => name == "xl/workbook.xml"
+                ? System.Text.Encoding.UTF8.GetBytes(System.Text.RegularExpressions.Regex.Replace(System.Text.Encoding.UTF8.GetString(content), "(<(?:[A-Za-z]+:)?sheet [^>]*?:id=\")[^\"]*\"", "$1rId999\""))
+                : content);
+
+        Assert.Throws<KoopApp.Api.Common.Errors.BadRequestException>(() => XlsxSafetyInspector.Inspect(new MemoryStream(bytes)));
+    }
+
+    private static byte[] MutateZip(byte[] source, Func<string, byte[], byte[]?> mutate, string? renameFrom = null, string? renameTo = null)
+    {
+        using var input = new System.IO.Compression.ZipArchive(new MemoryStream(source));
+        var output = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(output, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var entry in input.Entries)
+            {
+                using var ms = new MemoryStream();
+                using (var es = entry.Open())
+                {
+                    es.CopyTo(ms);
+                }
+
+                var content = ms.ToArray();
+                // Geri çağrı: boş dizi = "değiştirme"; null = girdiyi sil; diğer = yeni içerik. Orijinal içerik ikinci parametredir.
+                var changed = mutate(entry.FullName, content);
+                if (changed is null)
+                {
+                    continue;
+                }
+
+                using var w = zip.CreateEntry(entry.FullName == renameFrom ? renameTo! : entry.FullName).Open();
+                w.Write(changed.Length == 0 ? content : changed);
+            }
+        }
+
+        return output.ToArray();
+    }
+
+    /// <summary>Gerçek bir çalışma kitabının tek sayfasını başka yola taşır; çalışma kitabı ilişkisini ve içerik türünü günceller.</summary>
+    private static byte[] MoveSheet(byte[] source, string newPath)
+    {
+        string? oldPath = null;
+        using (var probe = new System.IO.Compression.ZipArchive(new MemoryStream(source)))
+        {
+            oldPath = probe.Entries.Where(e => e.FullName.StartsWith("xl/worksheets/sheet", StringComparison.Ordinal)).OrderBy(e => e.FullName).Last().FullName; // son sayfa = üye listesi
+        }
+
+        string Replace(byte[] c, string from, string to) => System.Text.Encoding.UTF8.GetString(c).Replace(from, to);
+        return MutateZip(source, (name, content) =>
+        {
+            if (name == oldPath)
+            {
+                return content; // içerik değişmez; aşağıda ad değişimi için ayrıca ele alınır
+            }
+
+            return name switch
+            {
+                "xl/_rels/workbook.xml.rels" => System.Text.Encoding.UTF8.GetBytes(Replace(content, oldPath!["xl/".Length..], newPath["xl/".Length..])),
+                "[Content_Types].xml" => System.Text.Encoding.UTF8.GetBytes(Replace(content, "/" + oldPath, "/" + newPath)),
+                _ => Array.Empty<byte>(),
+            };
+        }, renameFrom: oldPath, renameTo: newPath);
     }
 }

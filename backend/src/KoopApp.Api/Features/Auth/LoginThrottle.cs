@@ -105,8 +105,9 @@ public sealed class LoginThrottleService(KoopAppDbContext db) : ILoginThrottle
 
     public async Task<ThrottleState> RegisterFailureAsync(string nationalIdHash, string ipHash, DateTime nowUtc, CancellationToken cancellationToken)
     {
-        // PostgreSQL zaman damgası mikrosaniye hassasiyetindedir; "bu çağrı mı kilitledi" karşılaştırması için aynı hassasiyete indirgenir.
-        var pairLockUntil = Micros(nowUtc + AuthPolicy.LockoutDuration);
+        // Sayaç sözleşmesi: kilitliyken gelen her deneme sayacı eşiğin 1 üstüne (max+1) çıkarır ve orada tutar; böylece sayacı TAM eşiğe
+        // getiren (ve kilidi koyan) çağrı tek olur ve "kilitleyen" kararı zamana değil sayaca dayanır.
+        var pairLockUntil = nowUtc + AuthPolicy.LockoutDuration;
 
         // Tek ifade: satır kilidi altında artır + eşiğe ulaşıldıysa kilidi koy. Süresi dolmuş kilit sayacı 1'den yeniden başlatır.
         // Zaten (hâlâ) kilitliyken sayaç ve kilit değişmez; böylece "kilitleyen" çağrı yalnızca bir tanedir.
@@ -115,24 +116,25 @@ public sealed class LoginThrottleService(KoopAppDbContext db) : ILoginThrottle
             VALUES (@hash, @ip, 1, NULL, @now)
             ON CONFLICT ("NationalIdHash", "IpHash") DO UPDATE SET
               "FailedCount" = CASE WHEN t."LockedUntilUtc" IS NOT NULL AND t."LockedUntilUtc" <= @now THEN 1
-                                   WHEN t."LockedUntilUtc" IS NOT NULL THEN t."FailedCount"
+                                   WHEN t."LockedUntilUtc" IS NOT NULL THEN LEAST(t."FailedCount" + 1, @max + 1)
                                    ELSE t."FailedCount" + 1 END,
               "LockedUntilUtc" = CASE WHEN t."LockedUntilUtc" IS NOT NULL AND t."LockedUntilUtc" > @now THEN t."LockedUntilUtc"
                                       WHEN (CASE WHEN t."LockedUntilUtc" IS NOT NULL AND t."LockedUntilUtc" <= @now THEN 1
                                                  ELSE t."FailedCount" + 1 END) >= @max THEN @lockUntil
                                       ELSE NULL END,
               "UpdatedAtUtc" = @now
-            RETURNING "LockedUntilUtc"
+            RETURNING "LockedUntilUtc", "FailedCount"
             """;
 
         var pairRows = await RawSql.QueryAsync(db, pairSql,
-            r => r.IsDBNull(0) ? (DateTime?)null : DateTime.SpecifyKind(r.GetDateTime(0), DateTimeKind.Utc),
+            r => (Until: r.IsDBNull(0) ? (DateTime?)null : DateTime.SpecifyKind(r.GetDateTime(0), DateTimeKind.Utc), Count: r.GetInt32(1)),
             cancellationToken,
             ("hash", nationalIdHash), ("ip", ipHash), ("now", nowUtc), ("max", AuthPolicy.MaxFailedPasswordAttempts), ("lockUntil", pairLockUntil));
 
-        var pairUntil = pairRows.Single();
+        var (pairUntil, pairCount) = pairRows.Single();
         var pairLocked = pairUntil is { } pu && pu > nowUtc;
-        var pairJustLocked = pairLocked && pairUntil == pairLockUntil;
+        // Kilitleyen çağrıyı SAYAÇ belirler (zaman damgası eşitliği değil): eşiğe tam ulaştıran artış tek bir çağrıdır.
+        var pairJustLocked = pairLocked && pairCount == AuthPolicy.MaxFailedPasswordAttempts;
         // Çift sayacı bu denemeyi saydı mı: kilitli değilse (artış oldu) ya da bu çağrı kilitlediyse. Başkası kilitlemişse bu istek yarıştı.
         var counted = !pairLocked || pairJustLocked;
         if (!counted)
@@ -140,7 +142,7 @@ public sealed class LoginThrottleService(KoopAppDbContext db) : ILoginThrottle
             return new ThrottleState(pairUntil, false);
         }
 
-        var wideLockUntil = Micros(nowUtc + AuthPolicy.NationalIdLockoutDuration);
+        var wideLockUntil = nowUtc + AuthPolicy.NationalIdLockoutDuration;
         var windowCutoff = nowUtc - AuthPolicy.NationalIdFailureWindow;
 
         // Aynı kalıp: yeni pencere (süresi dolmuş pencere ya da dolmuş kilit) sayacı 1'den başlatır; kilitliyken değişmez.
@@ -148,7 +150,7 @@ public sealed class LoginThrottleService(KoopAppDbContext db) : ILoginThrottle
             INSERT INTO "LoginNationalIdThrottles" AS t ("NationalIdHash", "FailedCount", "WindowStartUtc", "LockedUntilUtc", "UpdatedAtUtc")
             VALUES (@hash, 1, @now, NULL, @now)
             ON CONFLICT ("NationalIdHash") DO UPDATE SET
-              "FailedCount" = CASE WHEN t."LockedUntilUtc" IS NOT NULL AND t."LockedUntilUtc" > @now THEN t."FailedCount"
+              "FailedCount" = CASE WHEN t."LockedUntilUtc" IS NOT NULL AND t."LockedUntilUtc" > @now THEN LEAST(t."FailedCount" + 1, @max + 1)
                                    WHEN t."LockedUntilUtc" IS NOT NULL OR t."WindowStartUtc" <= @cutoff THEN 1
                                    ELSE t."FailedCount" + 1 END,
               "WindowStartUtc" = CASE WHEN t."LockedUntilUtc" IS NOT NULL AND t."LockedUntilUtc" > @now THEN t."WindowStartUtc"
@@ -159,18 +161,18 @@ public sealed class LoginThrottleService(KoopAppDbContext db) : ILoginThrottle
                                                  ELSE t."FailedCount" + 1 END) >= @max THEN @lockUntil
                                       ELSE NULL END,
               "UpdatedAtUtc" = @now
-            RETURNING "LockedUntilUtc"
+            RETURNING "LockedUntilUtc", "FailedCount"
             """;
 
         var wideRows = await RawSql.QueryAsync(db, wideSql,
-            r => r.IsDBNull(0) ? (DateTime?)null : DateTime.SpecifyKind(r.GetDateTime(0), DateTimeKind.Utc),
+            r => (Until: r.IsDBNull(0) ? (DateTime?)null : DateTime.SpecifyKind(r.GetDateTime(0), DateTimeKind.Utc), Count: r.GetInt32(1)),
             cancellationToken,
             ("hash", nationalIdHash), ("now", nowUtc), ("cutoff", windowCutoff),
             ("max", AuthPolicy.MaxFailedPasswordAttemptsPerNationalId), ("lockUntil", wideLockUntil));
 
-        var wideUntil = wideRows.Single();
+        var (wideUntil, wideCount) = wideRows.Single();
         var wideLocked = wideUntil is { } wu && wu > nowUtc;
-        return new ThrottleState(Latest(pairLocked ? pairUntil : null, wideLocked ? wideUntil : null, nowUtc), wideLocked && wideUntil == wideLockUntil);
+        return new ThrottleState(Latest(pairLocked ? pairUntil : null, wideLocked ? wideUntil : null, nowUtc), wideLocked && wideCount == AuthPolicy.MaxFailedPasswordAttemptsPerNationalId);
     }
 
     public Task ResetPairAsync(string nationalIdHash, string ipHash, CancellationToken cancellationToken)
@@ -181,8 +183,6 @@ public sealed class LoginThrottleService(KoopAppDbContext db) : ILoginThrottle
         await db.LoginThrottles.Where(t => t.NationalIdHash == nationalIdHash).ExecuteDeleteAsync(cancellationToken);
         await db.LoginNationalIdThrottles.Where(t => t.NationalIdHash == nationalIdHash).ExecuteDeleteAsync(cancellationToken);
     }
-
-    private static DateTime Micros(DateTime value) => new(value.Ticks - (value.Ticks % 10), DateTimeKind.Utc);
 
     private static DateTime? Latest(DateTime? a, DateTime? b, DateTime nowUtc)
     {

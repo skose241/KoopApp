@@ -142,7 +142,7 @@ public class AuthHardeningTests(DatabaseFixture fixture)
 
         var hash = await HashOf(a);
         var row = await WithDbAsync(db => db.LoginThrottles.AsNoTracking().SingleAsync(t => t.NationalIdHash == hash));
-        Assert.Equal(AuthPolicy.MaxFailedPasswordAttempts, row.FailedCount); // artışlar kaybolmadı, kilit sonrası fazladan artış da yok
+        Assert.Equal(AuthPolicy.MaxFailedPasswordAttempts + 1, row.FailedCount); // artışlar kaybolmadı; kilit sonrası denemeler sayacı eşiğin 1 üstünde (taşma işareti) tutar
         Assert.NotNull(row.LockedUntilUtc);
 
         var user = await UserOfAsync(a);
@@ -271,6 +271,39 @@ public class AuthHardeningTests(DatabaseFixture fixture)
     }
 
     [Fact]
+    public async Task FrozenClock_ParallelFailuresFromManyIps_LockOnce_AndConsecutiveCounterGrowsByOne()
+    {
+        var a = await ImportAsync();
+        var clock = new MutableTimeProvider(DateTimeOffset.UtcNow); // donmuş saat: tüm istekler AYNI zaman damgasını görür
+        using var client = fixture.CreateClientWith(clock);
+        await ActivateAsync(client, a);
+        var attempts = AuthPolicy.MaxFailedPasswordAttemptsPerNationalId + 10;
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, attempts).Select(i => LoginFromAsync(client, a, OtherPin, $"192.0.2.{i}")));
+
+        Assert.DoesNotContain(responses, r => (int)r.StatusCode >= 500);
+        var user = await UserOfAsync(a);
+        Assert.Equal(1, user.ConsecutiveLockoutCount);
+        Assert.Equal(1, await WithDbAsync(db => db.AuditLogs.CountAsync(l => l.Action == AuditActions.AccountLocked && l.EntityId == user.Id.ToString())));
+    }
+
+    [Fact]
+    public async Task FrozenClock_ParallelFailuresFromOneIp_PairLockDoesNotTouchConsecutiveCounter()
+    {
+        var a = await ImportAsync();
+        var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
+        using var client = fixture.CreateClientWith(clock);
+        await ActivateAsync(client, a);
+
+        await Task.WhenAll(Enumerable.Range(0, 20).Select(_ => LoginAsync(client, a, OtherPin)));
+
+        var hash = await HashOf(a);
+        var wide = await WithDbAsync(db => db.LoginNationalIdThrottles.AsNoTracking().SingleAsync(t => t.NationalIdHash == hash));
+        Assert.Equal(AuthPolicy.MaxFailedPasswordAttempts, wide.FailedCount); // yalnızca çiftin saydığı denemeler
+        Assert.Equal(0, (await UserOfAsync(a)).ConsecutiveLockoutCount);
+    }
+
+    [Fact]
     public async Task ParallelFailuresFromManyIps_AreAllCounted_AndTheNationalIdLocksExactlyOnce()
     {
         var a = await ImportAsync();
@@ -283,7 +316,7 @@ public class AuthHardeningTests(DatabaseFixture fixture)
         Assert.DoesNotContain(responses, r => (int)r.StatusCode >= 500);
         var hash = await HashOf(a);
         var row = await WithDbAsync(db => db.LoginNationalIdThrottles.AsNoTracking().SingleAsync(t => t.NationalIdHash == hash));
-        Assert.Equal(AuthPolicy.MaxFailedPasswordAttemptsPerNationalId, row.FailedCount); // kayıp artış yok, kilit sonrası fazla artış yok
+        Assert.Equal(AuthPolicy.MaxFailedPasswordAttemptsPerNationalId + 1, row.FailedCount); // kayıp artış yok; kilit sonrası fazlalık eşiğin 1 üstünde sınırlı kalır
         Assert.NotNull(row.LockedUntilUtc);
         var user = await UserOfAsync(a);
         Assert.Equal(1, user.ConsecutiveLockoutCount);
@@ -582,11 +615,14 @@ public class AuthHardeningTests(DatabaseFixture fixture)
     [Fact]
     public async Task HugeDeclaredSheetDimension_IsRejectedWithoutOpeningTheSheet()
     {
-        var bytes = Zip(zip => WriteEntry(zip, "xl/worksheets/sheet1.xml", s =>
+        var bytes = Zip(zip =>
         {
-            var xml = """<?xml version="1.0"?><worksheet><dimension ref="A1:G1048576"/><sheetData/></worksheet>"""u8;
-            s.Write(xml);
-        }));
+            // Sayfa yolu paket ilişkilerinden çözülür: geçerli bir iskelet gerekir.
+            WriteEntry(zip, "_rels/.rels", s => s.Write("""<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>"""u8));
+            WriteEntry(zip, "xl/workbook.xml", s => s.Write("""<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="S" sheetId="1" r:id="rId1"/></sheets></workbook>"""u8));
+            WriteEntry(zip, "xl/_rels/workbook.xml.rels", s => s.Write("""<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>"""u8));
+            WriteEntry(zip, "xl/worksheets/sheet1.xml", s => s.Write("""<?xml version="1.0"?><worksheet><dimension ref="A1:G1048576"/><sheetData/></worksheet>"""u8));
+        });
 
         var response = await PostRawAsync(await ImporterAsync(), bytes);
 
