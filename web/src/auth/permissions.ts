@@ -10,7 +10,9 @@ export const Permissions = {
   MembersRecordsManage: 'Members.Records.Manage',
   MembersRecordsImport: 'Members.Records.Import',
   MembersRecordsDeactivate: 'Members.Records.Deactivate',
+  MembersPhoneChange: 'Members.Phone.Change',
   UsersRolesManage: 'Users.Roles.Manage',
+  UsersRolesApproveFinancial: 'Users.Roles.ApproveFinancial',
 
   // Süt
   MilkRecordsViewOwn: 'Milk.Records.View.Own',

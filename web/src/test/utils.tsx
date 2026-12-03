@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../App';
@@ -58,3 +58,15 @@ export const typeOtp = async (
     await user.type(boxes[start + i], digits[i]);
   }
 };
+
+// Başlığı verilen onay penceresini (Modal) bulur. (Çekmece de role=dialog olduğundan başlığa bakılır.)
+export const findModal = (title: string) =>
+  waitFor(() => {
+    const modal = screen
+      .getAllByRole('dialog')
+      .find(
+        (el) => el.querySelector('.ant-modal-title')?.textContent === title,
+      );
+    if (!modal) throw new Error(`"${title}" penceresi yok`);
+    return modal;
+  });

@@ -142,6 +142,8 @@ export const ListRolesResponseItem = zod.object({
   id: zod.uuid(),
   name: zod.string(),
   displayName: zod.string(),
+  isFinancial: zod.boolean(),
+  isAdmin: zod.boolean(),
   permissions: zod.array(zod.string()),
 });
 export const ListRolesResponse = zod.array(ListRolesResponseItem);
@@ -163,6 +165,7 @@ export const GetMyMemberResponse = zod.object({
   id: zod.uuid(),
   memberCode: zod.string(),
   fullName: zod.string(),
+  userId: zod.uuid().nullable(),
   nationalIdMasked: zod.string().nullable(),
   phoneNumber: zod.string().nullable(),
   neighborhood: zod.string().nullable(),
@@ -193,6 +196,7 @@ export const ListMembersResponse = zod.object({
       id: zod.uuid(),
       memberCode: zod.string(),
       fullName: zod.string(),
+      userId: zod.uuid().nullable(),
       nationalIdMasked: zod.string().nullable(),
       phoneNumber: zod.string().nullable(),
       neighborhood: zod.string().nullable(),
@@ -221,6 +225,7 @@ export const GetMemberResponse = zod.object({
   id: zod.uuid(),
   memberCode: zod.string(),
   fullName: zod.string(),
+  userId: zod.uuid().nullable(),
   nationalIdMasked: zod.string().nullable(),
   phoneNumber: zod.string().nullable(),
   neighborhood: zod.string().nullable(),
@@ -301,3 +306,308 @@ export const ImportMembersResponse = zod.object({
     }),
   ),
 });
+
+/**
+ * @summary Kullanıcı listesi: ad, maskeli TC, roller, durum, bekleyen rol önerileri (telefon yok).
+ */
+export const listUsersQueryPageDefault = 1;
+export const listUsersQueryPageSizeDefault = 20;
+
+export const ListUsersQueryParams = zod.object({
+  search: zod.string().optional(),
+  roleId: zod.uuid().optional(),
+  page: zod.int().default(listUsersQueryPageDefault),
+  pageSize: zod.int().default(listUsersQueryPageSizeDefault),
+});
+
+export const ListUsersResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.uuid(),
+      fullName: zod.string(),
+      nationalIdMasked: zod.string().nullable(),
+      isActive: zod.boolean(),
+      accountStatus: zod.union([
+        zod.literal('PendingActivation'),
+        zod.literal('Active'),
+        zod.literal('PasswordResetRequired'),
+        zod.literal(null),
+      ]),
+      isMember: zod.boolean(),
+      memberCode: zod.string().nullable(),
+      roles: zod.array(
+        zod.object({
+          roleId: zod.uuid(),
+          name: zod.string(),
+          displayName: zod.string(),
+          isFinancial: zod.boolean(),
+        }),
+      ),
+      pendingProposals: zod.array(
+        zod.object({
+          proposalId: zod.uuid(),
+          roleId: zod.uuid(),
+          roleName: zod.string(),
+          roleDisplayName: zod.string(),
+          proposedByUserId: zod.uuid(),
+          proposedByName: zod.string(),
+          proposedAtUtc: zod.iso.datetime({ offset: true }),
+        }),
+      ),
+    }),
+  ),
+  page: zod.int(),
+  pageSize: zod.int(),
+  totalCount: zod.int(),
+});
+
+/**
+ * @summary Personel hesabı aç (aktive edilmemiş, rolsüz). Kişi mevcut ilk giriş akışıyla kendi PIN'ini belirler.
+ */
+export const CreateStaffAccountBody = zod.object({
+  nationalId: zod.string(),
+  fullName: zod.string(),
+  phoneNumber: zod.string(),
+});
+
+export const CreateStaffAccountResponse = zod.object({
+  id: zod.uuid(),
+  fullName: zod.string(),
+  nationalIdMasked: zod.string().nullable(),
+  isActive: zod.boolean(),
+  accountStatus: zod.union([
+    zod.literal('PendingActivation'),
+    zod.literal('Active'),
+    zod.literal('PasswordResetRequired'),
+    zod.literal(null),
+  ]),
+  isMember: zod.boolean(),
+  memberCode: zod.string().nullable(),
+  roles: zod.array(
+    zod.object({
+      roleId: zod.uuid(),
+      name: zod.string(),
+      displayName: zod.string(),
+      isFinancial: zod.boolean(),
+    }),
+  ),
+  pendingProposals: zod.array(
+    zod.object({
+      proposalId: zod.uuid(),
+      roleId: zod.uuid(),
+      roleName: zod.string(),
+      roleDisplayName: zod.string(),
+      proposedByUserId: zod.uuid(),
+      proposedByName: zod.string(),
+      proposedAtUtc: zod.iso.datetime({ offset: true }),
+    }),
+  ),
+});
+
+/**
+ * @summary Tek kullanıcı (liste satırıyla aynı biçim).
+ */
+export const GetUserParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const GetUserResponse = zod.object({
+  id: zod.uuid(),
+  fullName: zod.string(),
+  nationalIdMasked: zod.string().nullable(),
+  isActive: zod.boolean(),
+  accountStatus: zod.union([
+    zod.literal('PendingActivation'),
+    zod.literal('Active'),
+    zod.literal('PasswordResetRequired'),
+    zod.literal(null),
+  ]),
+  isMember: zod.boolean(),
+  memberCode: zod.string().nullable(),
+  roles: zod.array(
+    zod.object({
+      roleId: zod.uuid(),
+      name: zod.string(),
+      displayName: zod.string(),
+      isFinancial: zod.boolean(),
+    }),
+  ),
+  pendingProposals: zod.array(
+    zod.object({
+      proposalId: zod.uuid(),
+      roleId: zod.uuid(),
+      roleName: zod.string(),
+      roleDisplayName: zod.string(),
+      proposedByUserId: zod.uuid(),
+      proposedByName: zod.string(),
+      proposedAtUtc: zod.iso.datetime({ offset: true }),
+    }),
+  ),
+});
+
+/**
+ * @summary Rol ata. Mali olmayan rol doğrudan atanır (Assigned); mali rol için yalnızca ÖNERİ oluşur (ProposalCreated), Yönetim Kurulu onaylayınca geçerli olur.
+ */
+export const AssignRoleParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const AssignRoleBody = zod.object({
+  roleId: zod.uuid(),
+});
+
+export const AssignRoleResponse = zod.object({
+  status: zod.enum(['Assigned', 'ProposalCreated']),
+  proposalId: zod.uuid().nullable(),
+});
+
+/**
+ * @summary Rolü kaldır (mali rol dahil onay beklemez). Son aktif Admin'in Admin rolü kaldırılamaz. Refresh token'lar iptal edilir.
+ */
+export const RemoveRoleParams = zod.object({
+  id: zod.uuid(),
+  roleId: zod.uuid(),
+});
+
+export const RemoveRoleResponse = zod.void();
+
+/**
+ * @summary Kişiyi pasifleştir (üyeyse üyelik kaydı da). Giriş kapanır, refresh token'lar iptal edilir. Son aktif Admin pasifleştirilemez.
+ */
+export const DeactivateUserParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const DeactivateUserResponse = zod.object({
+  userId: zod.uuid(),
+  isActive: zod.boolean(),
+});
+
+/**
+ * @summary Pasif kişiyi yeniden aktifleştir (pasifleştirmeyle aynı izin).
+ */
+export const ActivateUserParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const ActivateUserResponse = zod.object({
+  userId: zod.uuid(),
+  isActive: zod.boolean(),
+});
+
+/**
+ * @summary Telefonu değişecek kişiyi (üye ya da personel) ad, üye kodu ya da tam TC ile ara. En fazla 20 sonuç; boş aramada sonuç yok; telefon/rol yok.
+ */
+export const PhoneChangeLookupQueryParams = zod.object({
+  search: zod.string().optional(),
+});
+
+export const PhoneChangeLookupResponseItem = zod.object({
+  userId: zod.uuid(),
+  fullName: zod.string(),
+  nationalIdMasked: zod.string().nullable(),
+  memberCode: zod.string().nullable(),
+  accountActivated: zod.boolean(),
+  isActive: zod.boolean(),
+});
+export const PhoneChangeLookupResponse = zod.array(
+  PhoneChangeLookupResponseItem,
+);
+
+/**
+ * @summary Telefon değişikliğini başlat: YENİ telefona SMS kodu gider.
+ */
+export const StartPhoneChangeParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const StartPhoneChangeBody = zod.object({
+  newPhoneNumber: zod.string(),
+});
+
+export const StartPhoneChangeResponse = zod.object({
+  expiresAtUtc: zod.iso.datetime({ offset: true }),
+  accountActivated: zod.boolean(),
+  passwordResetHoldHours: zod.int(),
+});
+
+/**
+ * @summary Kodu doğrula; telefon değişir. Aktif hesapta eski telefona bildirim gider ve 72 saat 'PIN'imi unuttum' beklemesi başlar.
+ */
+export const VerifyPhoneChangeParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const VerifyPhoneChangeBody = zod.object({
+  newPhoneNumber: zod.string(),
+  code: zod.string(),
+});
+
+export const VerifyPhoneChangeResponse = zod.object({
+  oldPhoneNotified: zod.boolean(),
+  passwordResetHoldUntilUtc: zod.iso.datetime({ offset: true }).nullable(),
+});
+
+/**
+ * @summary Mali rol önerileri (status verilmezse hepsi; onay bekleyenler için status=Pending).
+ */
+export const listRoleProposalsQueryPageDefault = 1;
+export const listRoleProposalsQueryPageSizeDefault = 20;
+
+export const ListRoleProposalsQueryParams = zod.object({
+  status: zod.enum(['Pending', 'Approved', 'Rejected', 'Withdrawn']).optional(),
+  page: zod.int().default(listRoleProposalsQueryPageDefault),
+  pageSize: zod.int().default(listRoleProposalsQueryPageSizeDefault),
+});
+
+export const ListRoleProposalsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.uuid(),
+      targetUserId: zod.uuid(),
+      targetFullName: zod.string(),
+      targetNationalIdMasked: zod.string().nullable(),
+      targetCurrentRoleNames: zod.array(zod.string()),
+      roleId: zod.uuid(),
+      roleName: zod.string(),
+      roleDisplayName: zod.string(),
+      proposedByUserId: zod.uuid(),
+      proposedByName: zod.string(),
+      proposedAtUtc: zod.iso.datetime({ offset: true }),
+      status: zod.enum(['Pending', 'Approved', 'Rejected', 'Withdrawn']),
+      decidedByUserId: zod.uuid().nullable(),
+      decidedByName: zod.string().nullable(),
+      decidedAtUtc: zod.iso.datetime({ offset: true }).nullable(),
+    }),
+  ),
+  page: zod.int(),
+  pageSize: zod.int(),
+  totalCount: zod.int(),
+});
+
+/**
+ * @summary Öneriyi onayla; rol atanır. Admin–mali birleşimi onay anında yeniden denetlenir (409).
+ */
+export const ApproveRoleProposalParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const ApproveRoleProposalResponse = zod.void();
+
+/**
+ * @summary Öneriyi reddet (rol atanmaz).
+ */
+export const RejectRoleProposalParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const RejectRoleProposalResponse = zod.void();
+
+/**
+ * @summary Bekleyen öneriyi geri çek (Admin).
+ */
+export const WithdrawRoleProposalParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const WithdrawRoleProposalResponse = zod.void();

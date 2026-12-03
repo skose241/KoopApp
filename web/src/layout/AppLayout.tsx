@@ -1,13 +1,17 @@
 import {
+  AuditOutlined,
   CloudServerOutlined,
   LogoutOutlined,
+  PhoneOutlined,
   SafetyCertificateOutlined,
+  UserOutlined,
   TeamOutlined,
   UploadOutlined,
 } from '@ant-design/icons';
-import { Button, Layout, Menu, Space, Typography } from 'antd';
+import { Badge, Button, Layout, Menu, Space, Typography } from 'antd';
 import type { ReactNode } from 'react';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useListRoleProposals } from '../api/generated/koopapp';
 import { Permissions } from '../auth/permissions';
 import { useAuth } from '../auth/useAuth';
 import { usePermissions } from '../auth/usePermissions';
@@ -54,14 +58,46 @@ const navItems: NavItem[] = [
     label: 'Roller ve İzinler',
     anyOf: [Permissions.UsersRolesManage],
   },
+  {
+    key: '/kullanicilar',
+    icon: <UserOutlined />,
+    label: 'Kullanıcılar',
+    anyOf: [Permissions.UsersRolesManage],
+  },
+  {
+    key: '/rol-onerileri',
+    icon: <AuditOutlined />,
+    label: 'Rol Önerileri',
+    anyOf: [
+      Permissions.UsersRolesApproveFinancial,
+      Permissions.UsersRolesManage,
+    ],
+  },
+  {
+    key: '/telefon-degistir',
+    icon: <PhoneOutlined />,
+    label: 'Telefon Değiştir',
+    anyOf: [Permissions.MembersPhoneChange],
+  },
 ];
 
 export default function AppLayout() {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { hasAny } = usePermissions();
+  const { has, hasAny } = usePermissions();
   const signOut = useSignOut();
+
+  // Yönetim Kurulu bekleyen öneriyi menüden fark etsin diye sayı rozeti (yalnızca onay yetkisi olana sorulur)
+  const canApprove = has(Permissions.UsersRolesApproveFinancial);
+  const pendingProposals = useListRoleProposals(
+    { status: 'Pending', page: 1, pageSize: 1 },
+    { query: { enabled: canApprove, staleTime: 60_000 } },
+  );
+  const pendingCount =
+    canApprove && pendingProposals.data?.status === 200
+      ? pendingProposals.data.data.totalCount
+      : 0;
 
   // İzinler yüklenene kadar yalnızca izin gerektirmeyen öğeler görünür (yanlışlıkla gösterip sonra gizlemeyiz)
   const menuItems = navItems
@@ -69,7 +105,19 @@ export default function AppLayout() {
     .map(({ key, icon, label }) => ({
       key,
       icon,
-      label: <Link to={key}>{label}</Link>,
+      label: (
+        <Link to={key}>
+          {label}
+          {key === '/rol-onerileri' && pendingCount > 0 && (
+            <Badge
+              count={pendingCount}
+              size="small"
+              style={{ marginLeft: 8 }}
+              title={`${pendingCount} öneri onay bekliyor`}
+            />
+          )}
+        </Link>
+      ),
     }));
 
   // Ana sayfa ("/") Sistem Durumu'nu gösterir. "/uyeler" ile "/uyeler/ice-aktar" iç içe olduğundan

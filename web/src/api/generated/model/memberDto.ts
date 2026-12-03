@@ -11,6 +11,8 @@ export interface MemberDto {
   memberCode: string;
   fullName: string;
   /** @nullable */
+  userId: string | null;
+  /** @nullable */
   nationalIdMasked: string | null;
   /** @nullable */
   phoneNumber: string | null;
