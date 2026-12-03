@@ -1,0 +1,84 @@
+name: CI
+
+# Aynı commit'in iki kez çalışmaması için: push yalnızca main'de, pull_request tüm dallar için.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore
+
+      - name: Build
+        run: dotnet build --no-restore --configuration Release
+
+      - name: Test
+        run: dotnet test --no-build --configuration Release
+
+      # Derleme OpenAPI dosyasını yeniden üretir; commit edilmiş hâlinden farklıysa
+      # geliştirici güncel dosyayı commit etmemiş demektir (web tipleri eskimiş olur).
+      - name: OpenAPI dosyası güncel mi
+        # git status kullanılır: git diff izlenmeyen (yeni) dosyayı yakalamaz.
+        run: |
+          if [ -n "$(git status --porcelain -- openapi/koopapp.json)" ]; then
+            git status --porcelain -- openapi/koopapp.json
+            git diff -- openapi/koopapp.json
+            echo "::error::OpenAPI tanımı güncel değil: backend'i build edip openapi/koopapp.json dosyasını commit edin."
+            exit 1
+          fi
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+
+      # Orval çıktısı commit edilmiş hâlinden farklıysa geliştirici
+      # `npm run api:generate` çalıştırıp sonucu commit etmemiş demektir.
+      - name: API istemcisini yeniden üret
+        run: npm run api:generate
+
+      - name: Üretilen kod güncel mi
+        run: |
+          if [ -n "$(git status --porcelain -- src/api/generated)" ]; then
+            git status --porcelain -- src/api/generated
+            git diff -- src/api/generated
+            echo "::error::Üretilen API istemcisi güncel değil: 'npm run api:generate' çalıştırıp web/src/api/generated değişikliklerini commit edin."
+            exit 1
+          fi
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tip kontrolü
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test -- --run
+
+      - name: Build
+        run: npm run build

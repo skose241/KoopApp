@@ -1,0 +1,9 @@
+# Tüm metin dosyaları repoda ve çalışma alanında LF satır sonuyla tutulur.
+# Neden: Windows (CRLF) ile CI'daki Linux (LF) arasında üretilen kodun
+# (OpenAPI, Orval) karşılaştırması tutarlı olsun ve "LF will be replaced" uyarıları kalksın.
+* text=auto eol=lf
+
+# Windows'a özel betikler CRLF kalmalı
+*.cmd text eol=crlf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
