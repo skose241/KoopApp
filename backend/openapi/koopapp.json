@@ -672,6 +672,694 @@
           }
         ]
       }
+    },
+    "/api/users": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Kullanıcı listesi: ad, maskeli TC, roller, durum, bekleyen rol önerileri (telefon yok).",
+        "operationId": "ListUsers",
+        "parameters": [
+          {
+            "name": "search",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfUserListItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Personel hesabı aç (aktive edilmemiş, rolsüz). Kişi mevcut ilk giriş akışıyla kendi PIN'ini belirler.",
+        "operationId": "CreateStaffAccount",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserListItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/users/{id}": {
+      "get": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Tek kullanıcı (liste satırıyla aynı biçim).",
+        "operationId": "GetUser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserListItem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/users/{id}/roles": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Rol ata. Mali olmayan rol doğrudan atanır (Assigned); mali rol için yalnızca ÖNERİ oluşur (ProposalCreated), Yönetim Kurulu onaylayınca geçerli olur.",
+        "operationId": "AssignRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignRoleRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoleAssignmentResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/users/{id}/roles/{roleId}": {
+      "delete": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Rolü kaldır (mali rol dahil onay beklemez). Son aktif Admin'in Admin rolü kaldırılamaz. Refresh token'lar iptal edilir.",
+        "operationId": "RemoveRole",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "roleId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/users/{id}/deactivate": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Kişiyi pasifleştir (üyeyse üyelik kaydı da). Giriş kapanır, refresh token'lar iptal edilir. Son aktif Admin pasifleştirilemez.",
+        "operationId": "DeactivateUser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserActiveStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/users/{id}/activate": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Pasif kişiyi yeniden aktifleştir (pasifleştirmeyle aynı izin).",
+        "operationId": "ActivateUser",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserActiveStatus"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/users/{id}/phone-change/start": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Telefon değişikliğini başlat: YENİ telefona SMS kodu gider.",
+        "operationId": "StartPhoneChange",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartPhoneChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneChangeStarted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "429": {
+            "description": "Too Many Requests"
+          },
+          "503": {
+            "description": "Service Unavailable"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/users/{id}/phone-change/verify": {
+      "post": {
+        "tags": [
+          "Users"
+        ],
+        "summary": "Kodu doğrula; telefon değişir. Aktif hesapta eski telefona bildirim gider ve 72 saat 'PIN'imi unuttum' beklemesi başlar.",
+        "operationId": "VerifyPhoneChange",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyPhoneChangeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PhoneChangeCompleted"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/role-proposals": {
+      "get": {
+        "tags": [
+          "RoleProposals"
+        ],
+        "summary": "Mali rol önerileri (status verilmezse hepsi; onay bekleyenler için status=Pending).",
+        "operationId": "ListRoleProposals",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ProposalStatus"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 20
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PagedResultOfRoleProposalItem"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/role-proposals/{id}/approve": {
+      "post": {
+        "tags": [
+          "RoleProposals"
+        ],
+        "summary": "Öneriyi onayla; rol atanır. Admin–mali birleşimi onay anında yeniden denetlenir (409).",
+        "operationId": "ApproveRoleProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/role-proposals/{id}/reject": {
+      "post": {
+        "tags": [
+          "RoleProposals"
+        ],
+        "summary": "Öneriyi reddet (rol atanmaz).",
+        "operationId": "RejectRoleProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/role-proposals/{id}/withdraw": {
+      "post": {
+        "tags": [
+          "RoleProposals"
+        ],
+        "summary": "Bekleyen öneriyi geri çek (Admin).",
+        "operationId": "WithdrawRoleProposal",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -683,6 +1371,18 @@
           "PasswordResetRequired",
           null
         ]
+      },
+      "AssignRoleRequest": {
+        "required": [
+          "roleId"
+        ],
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        }
       },
       "AuthSessionResponse": {
         "required": [
@@ -729,6 +1429,25 @@
             "format": "uuid"
           },
           "fullName": {
+            "type": "string"
+          }
+        }
+      },
+      "CreateStaffAccountRequest": {
+        "required": [
+          "nationalId",
+          "fullName",
+          "phoneNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "nationalId": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "phoneNumber": {
             "type": "string"
           }
         }
@@ -793,6 +1512,7 @@
           "id",
           "memberCode",
           "fullName",
+          "userId",
           "nationalIdMasked",
           "phoneNumber",
           "neighborhood",
@@ -810,6 +1530,13 @@
           },
           "fullName": {
             "type": "string"
+          },
+          "userId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           },
           "nationalIdMasked": {
             "type": [
@@ -1021,6 +1748,64 @@
           }
         }
       },
+      "PagedResultOfRoleProposalItem": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RoleProposalItem"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "PagedResultOfUserListItem": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserListItem"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
       "PasswordSetupTokenResponse": {
         "required": [
           "passwordSetupToken",
@@ -1032,6 +1817,45 @@
             "type": "string"
           },
           "expiresAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PendingProposalItem": {
+        "required": [
+          "proposalId",
+          "roleId",
+          "roleName",
+          "roleDisplayName",
+          "proposedByUserId",
+          "proposedByName",
+          "proposedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "proposalId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "roleDisplayName": {
+            "type": "string"
+          },
+          "proposedByUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "proposedByName": {
+            "type": "string"
+          },
+          "proposedAtUtc": {
             "type": "string",
             "format": "date-time"
           }
@@ -1060,6 +1884,54 @@
           }
         }
       },
+      "PhoneChangeCompleted": {
+        "required": [
+          "oldPhoneNotified",
+          "passwordResetHoldUntilUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "oldPhoneNotified": {
+            "type": "boolean"
+          },
+          "passwordResetHoldUntilUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "PhoneChangeStarted": {
+        "required": [
+          "expiresAtUtc",
+          "accountActivated",
+          "passwordResetHoldHours"
+        ],
+        "type": "object",
+        "properties": {
+          "expiresAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "accountActivated": {
+            "type": "boolean"
+          },
+          "passwordResetHoldHours": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ProposalStatus": {
+        "enum": [
+          "Pending",
+          "Approved",
+          "Rejected",
+          "Withdrawn"
+        ]
+      },
       "RefreshRequest": {
         "required": [
           "refreshToken"
@@ -1071,11 +1943,127 @@
           }
         }
       },
+      "RoleAssignmentResult": {
+        "required": [
+          "status",
+          "proposalId"
+        ],
+        "type": "object",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/RoleAssignmentStatus"
+          },
+          "proposalId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
+      "RoleAssignmentStatus": {
+        "enum": [
+          "Assigned",
+          "ProposalCreated"
+        ]
+      },
+      "RoleProposalItem": {
+        "required": [
+          "id",
+          "targetUserId",
+          "targetFullName",
+          "targetNationalIdMasked",
+          "targetCurrentRoleNames",
+          "roleId",
+          "roleName",
+          "roleDisplayName",
+          "proposedByUserId",
+          "proposedByName",
+          "proposedAtUtc",
+          "status",
+          "decidedByUserId",
+          "decidedByName",
+          "decidedAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "targetFullName": {
+            "type": "string"
+          },
+          "targetNationalIdMasked": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "targetCurrentRoleNames": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "roleName": {
+            "type": "string"
+          },
+          "roleDisplayName": {
+            "type": "string"
+          },
+          "proposedByUserId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "proposedByName": {
+            "type": "string"
+          },
+          "proposedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "status": {
+            "$ref": "#/components/schemas/ProposalStatus"
+          },
+          "decidedByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "decidedByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "decidedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
       "RoleResponse": {
         "required": [
           "id",
           "name",
           "displayName",
+          "isFinancial",
+          "isAdmin",
           "permissions"
         ],
         "type": "object",
@@ -1089,6 +2077,12 @@
           },
           "displayName": {
             "type": "string"
+          },
+          "isFinancial": {
+            "type": "boolean"
+          },
+          "isAdmin": {
+            "type": "boolean"
           },
           "permissions": {
             "type": "array",
@@ -1124,6 +2118,17 @@
             "type": "string"
           },
           "phoneNumber": {
+            "type": "string"
+          }
+        }
+      },
+      "StartPhoneChangeRequest": {
+        "required": [
+          "newPhoneNumber"
+        ],
+        "type": "object",
+        "properties": {
+          "newPhoneNumber": {
             "type": "string"
           }
         }
@@ -1165,6 +2170,102 @@
           }
         }
       },
+      "UserActiveStatus": {
+        "required": [
+          "userId",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "UserListItem": {
+        "required": [
+          "id",
+          "fullName",
+          "nationalIdMasked",
+          "isActive",
+          "accountStatus",
+          "isMember",
+          "memberCode",
+          "roles",
+          "pendingProposals"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "nationalIdMasked": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "accountStatus": {
+            "$ref": "#/components/schemas/AccountStatus"
+          },
+          "isMember": {
+            "type": "boolean"
+          },
+          "memberCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "roles": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/UserRoleItem"
+            }
+          },
+          "pendingProposals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PendingProposalItem"
+            }
+          }
+        }
+      },
+      "UserRoleItem": {
+        "required": [
+          "roleId",
+          "name",
+          "displayName",
+          "isFinancial"
+        ],
+        "type": "object",
+        "properties": {
+          "roleId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "displayName": {
+            "type": "string"
+          },
+          "isFinancial": {
+            "type": "boolean"
+          }
+        }
+      },
       "VerifyOtpRequest": {
         "required": [
           "nationalId",
@@ -1177,6 +2278,21 @@
             "type": "string"
           },
           "phoneNumber": {
+            "type": "string"
+          },
+          "code": {
+            "type": "string"
+          }
+        }
+      },
+      "VerifyPhoneChangeRequest": {
+        "required": [
+          "newPhoneNumber",
+          "code"
+        ],
+        "type": "object",
+        "properties": {
+          "newPhoneNumber": {
             "type": "string"
           },
           "code": {
@@ -1212,6 +2328,12 @@
     },
     {
       "name": "Members"
+    },
+    {
+      "name": "Users"
+    },
+    {
+      "name": "RoleProposals"
     }
   ]
 }

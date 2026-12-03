@@ -28,6 +28,24 @@ public sealed class AuthRateLimitOptions
     public int WindowSeconds { get; set; } = 60;
 }
 
+/// <summary>
+/// Telefon değişikliği ayarları (belge, ilke 10). Kooperatif/işletme değiştirebilsin diye kodda sabit değil ayardır
+/// (Auth:PhoneChange). Varsayılan 72 saattir.
+/// </summary>
+public sealed class PhoneChangeOptions
+{
+    public const string SectionName = "Auth:PhoneChange";
+
+    /// <summary>
+    /// Aktif hesabın telefonu değiştikten sonra bu kadar saat boyunca YENİ telefonla "PIN'imi unuttum" kodu gönderilmez
+    /// (mevcut PIN çalışmaya devam eder). Neden: değişikliği yapan personel numarayı kendi telefonuyla değiştirmişse SMS kodu ona gider;
+    /// bekleme, gerçek sahibine durumu fark edip itiraz etme zamanı tanır.
+    /// </summary>
+    public int PasswordResetHoldHours { get; set; } = 72;
+
+    public TimeSpan PasswordResetHold => TimeSpan.FromHours(Math.Max(0, PasswordResetHoldHours));
+}
+
 /// <summary>Kimlik doğrulama sabitleri. Kural değişikliği tek yerden yapılsın diye burada toplanır.</summary>
 public static class AuthPolicy
 {

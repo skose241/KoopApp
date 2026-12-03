@@ -1,5 +1,6 @@
 using KoopApp.Api.Features.Auth;
 using KoopApp.Api.Features.Members;
+using KoopApp.Api.Features.Users;
 using KoopApp.Api.Identity;
 using KoopApp.Api.Infrastructure.Auditing;
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
@@ -14,6 +15,7 @@ public class KoopAppDbContext(DbContextOptions<KoopAppDbContext> options)
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<MemberOpeningBalance> MemberOpeningBalances => Set<MemberOpeningBalance>();
+    public DbSet<RoleAssignmentProposal> RoleAssignmentProposals => Set<RoleAssignmentProposal>();
     public DbSet<OtpChallenge> OtpChallenges => Set<OtpChallenge>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<LoginThrottle> LoginThrottles => Set<LoginThrottle>();
@@ -48,6 +50,9 @@ public class KoopAppDbContext(DbContextOptions<KoopAppDbContext> options)
         modelBuilder.Entity<ApplicationUser>().Property(u => u.NationalIdHash).HasMaxLength(64);
         // Aynı TC iki hesapta olamaz. PostgreSQL benzersiz indeksi birden çok NULL'a izin verir (TC'siz teknik hesaplar çakışmaz).
         modelBuilder.Entity<ApplicationUser>().HasIndex(u => u.NationalIdHash).IsUnique();
+        // Bir telefon tek hesaba aittir (belge, ilke 10; OTP o telefona gider). Üye telefonu ayrıca Members'ta benzersizdir;
+        // burası üye olmayan personeli de kapsar. Telefonsuz (NULL) teknik hesaplar çakışmaz.
+        modelBuilder.Entity<ApplicationUser>().HasIndex(u => u.PhoneNumber).IsUnique().HasFilter("\"PhoneNumber\" IS NOT NULL").HasDatabaseName("IX_Users_PhoneNumber");
         modelBuilder.Entity<ApplicationUser>().Property(u => u.AccountStatus).HasConversion<string>().HasMaxLength(32);
 
         // Varlık yapılandırmaları ayrı IEntityTypeConfiguration sınıflarında tutulup buradan toplu uygulanır.

@@ -7,7 +7,9 @@ namespace KoopApp.Api.Features.Access.ListRoles;
 
 public sealed record ListRolesQuery;
 
-public sealed record RoleResponse(Guid Id, string Name, string DisplayName, IReadOnlyList<string> Permissions);
+/// <param name="IsFinancial">Mali rol mu (izin içeriğinden): atanması öneri + Yönetim Kurulu onayı gerektirir.</param>
+/// <param name="IsAdmin">Kullanıcı/rol yönetimi iznini taşıyor mu (mali bir rolle aynı kişide birleşemez).</param>
+public sealed record RoleResponse(Guid Id, string Name, string DisplayName, bool IsFinancial, bool IsAdmin, IReadOnlyList<string> Permissions);
 
 public sealed class ListRolesHandler(KoopAppDbContext db) : IQueryHandler<ListRolesQuery, IReadOnlyList<RoleResponse>>
 {
@@ -23,7 +25,12 @@ public sealed class ListRolesHandler(KoopAppDbContext db) : IQueryHandler<ListRo
         var byRole = claims.ToLookup(c => c.RoleId, c => c.Permission);
 
         return roles
-            .Select(r => new RoleResponse(r.Id, r.Name ?? string.Empty, r.DisplayName, byRole[r.Id].Order(StringComparer.Ordinal).ToList()))
+            .Select(r =>
+            {
+                var permissions = byRole[r.Id].Order(StringComparer.Ordinal).ToList();
+                var kind = RoleClassification.Classify(permissions);
+                return new RoleResponse(r.Id, r.Name ?? string.Empty, r.DisplayName, kind.IsFinancial, kind.IsAdmin, permissions);
+            })
             .ToList();
     }
 }

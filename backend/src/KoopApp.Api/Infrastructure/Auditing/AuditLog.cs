@@ -34,6 +34,7 @@ public class AuditLog
 public static class AuditEntityTypes
 {
     public const string User = "ApplicationUser";
+    public const string RoleProposal = "RoleAssignmentProposal";
 }
 
 public static class AuditActions
@@ -56,4 +57,21 @@ public static class AuditActions
 
     /// <summary>Ardışık kilitlemeler nedeniyle PIN geçersiz kılındı (OTP ile sıfırlama gerekir).</summary>
     public const string PinInvalidated = "PinInvalidated";
+
+    // Kullanıcı/rol yönetimi (Technical). Değerlere TC/telefon/ad ASLA yazılmaz; yalnızca kimlikler (Guid) ve rol adı.
+    public const string StaffAccountCreated = "StaffAccountCreated";
+    public const string RoleAssigned = "RoleAssigned";
+    public const string RoleRemoved = "RoleRemoved";
+    public const string RoleProposed = "RoleProposed";
+    public const string RoleProposalApproved = "RoleProposalApproved";
+    public const string RoleProposalRejected = "RoleProposalRejected";
+    public const string RoleProposalWithdrawn = "RoleProposalWithdrawn";
+    public const string UserDeactivated = "UserDeactivated";
+    public const string UserActivated = "UserActivated";
+
+    /// <summary>Telefon değişikliği başlatıldı (yeni telefona kod gitti). Telefon değeri yazılmaz.</summary>
+    public const string PhoneChangeStarted = "PhoneChangeStarted";
+
+    /// <summary>Telefon değişti. Yalnızca "değişti" bilgisi; eski/yeni numara yazılmaz (KVKK).</summary>
+    public const string PhoneChanged = "PhoneChanged";
 }

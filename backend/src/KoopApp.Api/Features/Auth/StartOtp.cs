@@ -45,7 +45,10 @@ internal sealed class StartOtpHandler(
         // yanıt aynı 202 kalır ve SMS sessizce gönderilmez.
         var windowStart = now - AuthPolicy.OtpHourlyWindow;
         var byPair = await db.OtpChallenges.AsNoTracking()
-            .Where(c => c.NationalIdHash == nationalIdHash && c.PhoneHash == phoneHash && c.CreatedAtUtc >= windowStart)
+            // Telefon değişikliği kodları (personelin başlattığı) kişinin kendi bekleme/saatlik sınırına SAYILMAZ: aksi halde değişiklikten
+            // hemen sonra kişi kod isteyemez (429) ve bu yanıt (kayıtsız TC'de 202 olduğu için) hesabın varlığını ele verirdi.
+            // Telefon başına SMS kotası (aşağıda) PhoneChange'i yine sayar: SMS bombalama koruması korunur.
+            .Where(c => c.NationalIdHash == nationalIdHash && c.PhoneHash == phoneHash && c.CreatedAtUtc >= windowStart && c.Purpose != OtpPurpose.PhoneChange)
             .Select(c => c.CreatedAtUtc).ToListAsync(cancellationToken);
         var sentToPhone = await db.OtpChallenges.AsNoTracking()
             .CountAsync(c => c.PhoneHash == phoneHash && c.UserId != null && c.CreatedAtUtc >= windowStart, cancellationToken);
@@ -74,8 +77,12 @@ internal sealed class StartOtpHandler(
             ? user?.AccountStatus == AccountStatus.PendingActivation
             : user?.AccountStatus is AccountStatus.Active or AccountStatus.PasswordResetRequired;
         var matched = user is { IsActive: true } && statusMatches && user.PhoneNumber == phone;
+        // Telefon değişikliği beklemesi (belge, ilke 10): aktif hesabın telefonu yeni değiştiyse, değişiklikten sonra ayarlanan süre
+        // (varsayılan 72 saat) boyunca YENİ telefonla "PIN'imi unuttum" kodu gönderilmez; mevcut PIN çalışmaya devam eder.
+        // Numaralandırma koruması: yanıt (202 + aynı metin) ve satır yazımı kota dolmuş yoldakiyle AYNIDIR; yalnızca SMS gitmez.
+        var onHold = matched && command.Purpose == OtpPurpose.PasswordReset && user!.PasswordResetBlockedUntilUtc is { } holdUntil && now < holdUntil;
         // Telefon kotası dolmuşsa eşleşen istekte de yanıt aynıdır; yalnızca SMS gitmez ve satır "gönderilmiş" sayılmaz (UserId boş).
-        var send = matched && !phoneQuotaFull;
+        var send = matched && !phoneQuotaFull && !onHold;
 
         // Eşleşmeyen yolda da kod üretilip özetlenir ve satır yazılır: iki yolun işi ve süresi (SMS hariç) aynı kalsın.
         var challengeId = Guid.CreateVersion7();
@@ -92,6 +99,12 @@ internal sealed class StartOtpHandler(
             ExpiresAtUtc = now + AuthPolicy.OtpLifetime,
         });
         await db.SaveChangesAsync(cancellationToken);
+
+        if (onHold)
+        {
+            // Kişisel veri yok: yalnızca kullanıcı kimliği. Bilinçli bir gönderim engelidir, sessiz kayıp değil.
+            logger.LogInformation("PIN sıfırlama kodu telefon değişikliği bekleme süresi nedeniyle gönderilmedi. UserId={UserId}", user!.Id);
+        }
 
         if (send)
         {

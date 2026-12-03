@@ -36,8 +36,11 @@ public sealed class DatabaseInitializer(
 
             await scope.ServiceProvider.GetRequiredService<IdentitySeeder>().SeedAsync(cancellationToken);
             await scope.ServiceProvider.GetRequiredService<BootstrapAdminSeeder>().SeedAsync(cancellationToken);
+
+            // Değişmez denetimi: Admin rolü mali izin taşıyamaz (belge, ilke 8). İhlalde uygulama açılmaz (geliştirmede de).
+            await RoleInvariantVerifier.VerifyAsync(scope.ServiceProvider.GetRequiredService<KoopAppDbContext>(), cancellationToken);
         }
-        catch (Exception ex) when (environment.IsDevelopment() && ex is not OperationCanceledException)
+        catch (Exception ex) when (environment.IsDevelopment() && ex is not (OperationCanceledException or Authorization.AdminFinancialPermissionException))
         {
             // Geliştirmede veritabanı kapalıysa API yine de açılır; durum ekranı (/api/system/status) sorunu zaten gösterir.
             // Production'da hata fırlatılır: veritabanı hazır değilse uygulamanın çalışıyormuş gibi davranması daha kötüdür.

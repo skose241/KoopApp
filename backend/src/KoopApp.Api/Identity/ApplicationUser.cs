@@ -48,6 +48,12 @@ public class ApplicationUser : IdentityUser<Guid>, IAuditable
     /// <summary>Başarılı girişten beri art arda kaç kez kilitlendi. Başarılı girişte/PIN belirlemede sıfırlanır.</summary>
     public int ConsecutiveLockoutCount { get; set; }
 
+    /// <summary>
+    /// Telefon değişikliği sonrası bekleme (belge, ilke 10): bu andan ÖNCE yeni telefonla "PIN'imi unuttum" kodu gönderilmez.
+    /// Null = engel yok. Yalnızca aktive edilmiş hesaplarda dolar; mevcut PIN çalışmaya devam eder.
+    /// </summary>
+    public DateTime? PasswordResetBlockedUntilUtc { get; set; }
+
     public DateTime CreatedAtUtc { get; set; } = TimeProvider.System.GetUtcNow().UtcDateTime;
 
     // Salt okunur: EF bunu sütun yapmaz.

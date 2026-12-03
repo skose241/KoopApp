@@ -14,7 +14,9 @@ public static class Permissions
     public const string MembersRecordsManage = "Members.Records.Manage";
     public const string MembersRecordsImport = "Members.Records.Import";
     public const string MembersRecordsDeactivate = "Members.Records.Deactivate";
+    public const string MembersPhoneChange = "Members.Phone.Change"; // belge ilke 10: Admin'de YOK
     public const string UsersRolesManage = "Users.Roles.Manage";
+    public const string UsersRolesApproveFinancial = "Users.Roles.ApproveFinancial"; // belge ilke 9: yalnızca Yönetim Kurulu
 
     // --- Süt ---
     public const string MilkRecordsViewOwn = "Milk.Records.View.Own";
