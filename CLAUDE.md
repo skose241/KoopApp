@@ -71,9 +71,10 @@ Bu projedeki amaç şu şekildedir:
 * Muhasebe girdisini yapacak kişi (sözleşme ve fiyat verileri)
 * Çiftçi
 * Çalışan (hizmet taleplerini onaylayan/günlük süt verisini giren) (çiftçi adına işlem yapma yetkisi olan)
-* Admin (sistemde yaşanan bir arızada erişimi olup düzeltme yapabilecek kişi)
+* Admin (sistemde yaşanan bir arızada erişimi olup düzeltme yapabilecek kişi — yalnızca teknik; mali veriye erişimi yoktur)
+* Kasiyer (alışveriş merkezinde veresiye satışları giren kişi) *(2026-12-03'te eklendi)*
 
-> **Not:** Rol tanımı izin tabanlı da olmalıdır.
+> **Not:** Rol tanımı izin tabanlı da olmalıdır. Rollerin ayrıntılı izin matrisi ve kuralları: [`docs/roller-ve-izinler.md`](docs/roller-ve-izinler.md). Yetkiyle ilgili kod bu belgeye göre yazılır.
 
 ---
 

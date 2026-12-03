@@ -51,9 +51,18 @@ En yeni oturum en üstte yer alır.
   - reviewer-agent incelemesi: kritik bulgu yok; 3 önemli bulgu (hata mesajı sızıntısı, CI'ın yeni dosyaları görmemesi, hata yönetimi testleri) düzeltildi.
 - Çalışma akışı oturdu: ajan işi yapar → ben build/testleri kendim tekrar çalıştırırım → reviewer-agent inceler → düzeltme → PR.
 
+- Faz 0 PR'ı (#1) CI'dan geçti, kullanıcı tarafından `main`'e birleştirildi; `faz-0-iskelet` dalı silindi.
+- **Faz 1 başladı** (dal `faz-1-roller`). **Rol ve izin modeli onaylandı** → `docs/roller-ve-izinler.md`:
+  - Yetki kontrolü hep **izin** üzerinden; rol = izin paketi. Bir kişi birden fazla role sahip olabilir.
+  - Yeni rol: **Kasiyer** (veresiye satış girer). Nakit borcu muhasebe verir.
+  - Süt kaydı: çalışan aynı gün içinde düzeltir, sonrasında yalnızca muhasebe.
+  - Hakediş: muhasebe hazırlar, **yönetim kurulu onaylar**, ay kilitlenir; sonraki düzeltmeler yeni aya düzeltme kaydı olarak girer.
+  - **Admin mali veriye erişemez**, yalnızca teknik yönetim.
+  - Kimse kendisiyle ilgili işlemi onaylayamaz (çıkar çatışması kuralı). Her değişiklik audit kaydına düşer.
+
 ### Açık konular / Sıradaki adımlar
-- Faz 0 PR'ının GitHub'da CI'dan geçtiğinin görülmesi ve kullanıcının birleştirmesi.
-- **Faz 1 (üyeler, roller, giriş):** başlamadan önce izin tabanlı rol modeli ve üye Excel'inin formatı netleştirilmeli (kullanıcıdan örnek Excel istenecek).
+- **Faz 1 devamı:** kullanıcıdan örnek üye Excel'i (gerçek TC'ler değiştirilmiş) istenecek → içe aktarma formatı buna göre.
+- Faz 1 kodlama sırası: izin/rol altyapısı + audit → kullanıcı/üye varlıkları → giriş (TC + telefon + OTP, JWT) → Excel içe aktarma → web'de giriş ekranı ve kullanıcı/rol yönetimi.
 - Veritabanı şemasının (varlıklar: Çiftçi, Süt kaydı, Yem/Gübre/İlaç siparişi, Su rezervasyonu, Makine talebi, Alışveriş/Borç, Depo stoğu, Sözleşme/Fiyat geçmişi, Dönem tanımları) taslağı.
 - İzin tabanlı rol modelinin detaylandırılması.
 - Aylık hakediş hesaplamasının kurallarının netleştirilmesi (eksi bakiye devri, borç kesintisi sırası).
