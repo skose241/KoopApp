@@ -118,11 +118,17 @@ internal static partial class XlsxSafetyInspector
         // (4) Gerçek <row> sayısı: <dimension> yoksa ya da yalan söylüyorsa tek güvenilir sayı sayfanın kendisidir. Sayfa XML'i
         // AKIŞ olarak (XmlReader) okunur, hiçbir şey belleğe yüklenmez; sınır aşılır aşılmaz okuma kesilir. Tüm sayfalarda TOPLAM sayılır
         // (ClosedXML hepsini yükler).
-        // Ek önlem: çözümlenen sayfalara ek olarak xl/ altındaki .xml uzantılı HER dosyada <row> sayılır (çözümleme atlatılsa bile bütçe geçerli kalır;
-        // meşru bir dosyada sayfa dışı hiçbir parçada <row> bulunmaz, dolayısıyla yanlış pozitif yoktur). Aynı dosya iki kez sayılmaz.
+        // Ek önlem: çözümlenen sayfalara ek olarak xl/ altındaki .xml uzantılı diğer parçalarda da <row> sayılır (çözümleme atlatılsa bile bütçe geçerli kalır).
+        // İSTİSNA: xl/externalLinks/ altındaki parçalar bu ek sayıma GİRMEZ. Excel, başka bir çalışma kitabına formül bağlantısı olan dosyalarda
+        // bağlantılı dosyanın önbelleğini bu parçalara <sheetData><row>... olarak yazar; bunlar sayfa değildir ve ClosedXML bunları sayfa olarak
+        // yüklemez (sayfalar yalnızca workbook.xml'deki <sheet> girdilerinden gelir). Sayılsalardı meşru dosya yanlışlıkla reddedilirdi.
+        // Atlatma yok: saldırgan gerçek bir sayfayı xl/externalLinks/ altına koysa bile o parça workbook.xml.rels üzerinden çözülmüş sayfa
+        // listesinde (sheets) yer alır ve aşağıda Concat ile mutlaka sayılır. Boyut sınırı (3. kademe) tüm parçalar için geçerlidir.
+        // Aynı dosya iki kez sayılmaz.
         long rowCount = 0;
         var toCount = zip.Entries
             .Where(e => e.FullName.StartsWith("xl/", StringComparison.OrdinalIgnoreCase)
+                        && !e.FullName.StartsWith("xl/externalLinks/", StringComparison.OrdinalIgnoreCase)
                         && e.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase))
             .Concat(sheets)
             .DistinctBy(e => e.FullName, StringComparer.OrdinalIgnoreCase);

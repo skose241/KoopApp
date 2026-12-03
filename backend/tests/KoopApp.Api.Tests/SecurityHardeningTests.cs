@@ -311,6 +311,46 @@ public class XlsxRowCountInspectionTests
     }
 
     [Fact]
+    public void ExternalLinkCacheRows_AreNotCounted_AndFileStaysReadable()
+    {
+        // Excel, harici çalışma kitabı bağlantısının önbelleğini xl/externalLinks/ altına <sheetData><row> olarak yazar; bunlar sayfa değildir.
+        var builder = new TestSupport.MemberWorkbookBuilder();
+        builder.AddMember("UYE-00001", TestSupport.FakeNationalId.Create(), "Deneme Kişi", TestSupport.FakeNationalId.CreatePhone(), "Merkez Mahallesi", "1250.50");
+        var source = builder.Build();
+
+        var stream = new MemoryStream();
+        stream.Write(source);
+        using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Update, leaveOpen: true))
+        {
+            using var w = new StreamWriter(zip.CreateEntry("xl/externalLinks/externalLink1.xml").Open(), new System.Text.UTF8Encoding(false));
+            w.Write("""<?xml version="1.0"?><externalLink xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><externalBook><sheetDataSet><sheetData sheetId="0">""");
+            for (var r = 1; r <= XlsxSafetyInspector.MaxDimensionRows * 2; r++)
+            {
+                w.Write($"""<row r="{r}"><cell r="A{r}"><v>1</v></cell></row>""");
+            }
+
+            w.Write("</sheetData></sheetDataSet></externalBook></externalLink>");
+        }
+
+        stream.Position = 0;
+        XlsxSafetyInspector.Inspect(stream);
+
+        stream.Position = 0;
+        using var workbook = new ClosedXML.Excel.XLWorkbook(stream);
+        Assert.True(workbook.Worksheets.Count >= 1);
+    }
+
+    [Fact]
+    public void OversizedSheetResolvedUnderExternalLinksPath_IsStillRejected()
+    {
+        // Atlatma denemesi: gerçek sayfa xl/externalLinks/ altına konmuş; workbook.xml.rels üzerinden çözüldüğü için sayılır.
+        using var stream = SheetZip(s => WriteRows(s, XlsxSafetyInspector.MaxDimensionRows + 1, dimension: null),
+            "xl/externalLinks/externalLink1.xml", workbookTarget: "externalLinks/externalLink1.xml");
+
+        Assert.Throws<KoopApp.Api.Common.Errors.BadRequestException>(() => XlsxSafetyInspector.Inspect(stream));
+    }
+
+    [Fact]
     public void OversizedRowsInUnreferencedXmlUnderXl_AreRejected()
     {
         // Ek önlem: çözümlemede yer almayan xl/ altındaki .xml dosyası da <row> bütçesine sayılır.
