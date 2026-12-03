@@ -18,7 +18,8 @@ import {
 import { setSession } from '../../auth/session';
 import { useAuth } from '../../auth/useAuth';
 import { zodRule } from '../../auth/zodRule';
-import { apiErrorMessage, retryAfterSeconds } from './authErrors';
+import { ApiError } from '../../api/http';
+import { apiErrorMessage, ErrorCodes, retryAfterSeconds } from './authErrors';
 import LoginLayout from './LoginLayout';
 import { returnPath, type LoginLocationState } from './returnPath';
 
@@ -79,8 +80,10 @@ export default function PinFlowPage({ mode }: { mode: PinFlowMode }) {
         setCooldown(RESEND_SECONDS);
         return true;
       } catch (e) {
-        const wait = retryAfterSeconds(e);
-        if (wait) setCooldown(wait);
+        // Yalnızca 60 sn bekleme (otp_cooldown) geri sayımı başlatır; saatlik sınır/IP sınırı farklı mesajdır
+        if (e instanceof ApiError && e.code === ErrorCodes.OtpCooldown) {
+          setCooldown(retryAfterSeconds(e) ?? RESEND_SECONDS);
+        }
         setError(
           apiErrorMessage(
             e,

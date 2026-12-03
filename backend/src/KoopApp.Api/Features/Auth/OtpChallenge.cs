@@ -61,7 +61,7 @@ public class OtpChallenge
 
     public DateTime? SetupTokenUsedAtUtc { get; set; }
 
-    // Eşzamanlı doğrulamalarda iyimser eşzamanlılık denetimi (PostgreSQL xmin). Bkz. OtpChallengeConfiguration.
+    // Eşzamanlı güncellemelerde iyimser eşzamanlılık denetimi (PostgreSQL xmin): şifre belirleme tracked güncellemeyle çakışırsa yakalanır.
     public uint Version { get; set; }
 
     public static string GenerateCode()
@@ -73,9 +73,10 @@ public class OtpChallenge
         => hasher.Compute("otp", challengeId.ToString("N") + ":" + code);
 
     /// <summary>
-    /// Kodu doğrular ve durumu günceller (deneme sayacı / tüketildi işareti). Kaydetmek çağıranın işidir.
+    /// Kodu SAF olarak değerlendirir (durumu DEĞİŞTİRMEZ). Deneme sayacı ve "tüketildi" işareti veritabanında ATOMİK güncellenir
+    /// (VerifyOtp handler'ı); bellekte oku-artır-yaz yapılırsa paralel yanlış denemeler sayaçta kaybolur.
     /// </summary>
-    public OtpVerificationOutcome Verify(string code, DateTime nowUtc, IKeyedHasher hasher)
+    public OtpVerificationOutcome Check(string code, DateTime nowUtc, IKeyedHasher hasher)
     {
         if (UserId is null)
         {
@@ -92,20 +93,7 @@ public class OtpChallenge
             return OtpVerificationOutcome.Expired;
         }
 
-        if (hasher.Equals("otp", Id.ToString("N") + ":" + code, CodeHash))
-        {
-            ConsumedAtUtc = nowUtc; // tek kullanım: aynı kod bir daha geçmez
-            return OtpVerificationOutcome.Verified;
-        }
-
-        FailedAttempts++;
-        if (FailedAttempts >= AuthPolicy.MaxOtpAttempts)
-        {
-            ConsumedAtUtc = nowUtc; // deneme hakkı bitti: kod geçersiz (doğru kod da artık kabul edilmez)
-            return OtpVerificationOutcome.AttemptsExhausted;
-        }
-
-        return OtpVerificationOutcome.WrongCode;
+        return hasher.Equals("otp", Id.ToString("N") + ":" + code, CodeHash) ? OtpVerificationOutcome.Verified : OtpVerificationOutcome.WrongCode;
     }
 
     public bool IsSetupTokenUsable(DateTime nowUtc)

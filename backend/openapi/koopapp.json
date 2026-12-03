@@ -877,6 +877,7 @@
         "required": [
           "rowNumber",
           "memberCode",
+          "fullName",
           "status",
           "errors",
           "warnings"
@@ -888,6 +889,12 @@
             "format": "int32"
           },
           "memberCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "fullName": {
             "type": [
               "null",
               "string"
@@ -1123,25 +1130,38 @@
       },
       "SystemStatusResponse": {
         "required": [
+          "status",
+          "database",
           "apiVersion",
           "environment",
-          "serverTimeUtc",
-          "database"
+          "serverTimeUtc"
         ],
         "type": "object",
         "properties": {
-          "apiVersion": {
+          "status": {
             "type": "string"
-          },
-          "environment": {
-            "type": "string"
-          },
-          "serverTimeUtc": {
-            "type": "string",
-            "format": "date-time"
           },
           "database": {
             "$ref": "#/components/schemas/DatabaseStatus"
+          },
+          "apiVersion": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "environment": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "serverTimeUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
           }
         }
       },

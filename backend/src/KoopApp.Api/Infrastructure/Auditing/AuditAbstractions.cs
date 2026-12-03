@@ -20,6 +20,14 @@ public interface IAuditable
     AuditCategory AuditCategory { get; }
 }
 
+/// <summary>
+/// Kişisel veri (ad, telefon, e-posta, kullanıcı adı...) alanı: audit'e eski/yeni DEĞER yazılmaz, yalnızca "değişti" işareti yazılır.
+/// Neden: audit kaydı silinemez/düzenlenemez; içine kişisel veri yazılırsa KVKK silme/anonimleştirme talebi yerine getirilemez
+/// (docs/roller-ve-izinler.md ilke 5). Mali alanlar maskelenmez, tam yazılır.
+/// </summary>
+[AttributeUsage(AttributeTargets.Property)]
+public sealed class AuditMaskedAttribute : Attribute;
+
 /// <summary>Hassas alanları (TC no, parola hash'i...) audit kaydından hariç tutar.</summary>
 [AttributeUsage(AttributeTargets.Property)]
 public sealed class AuditIgnoreAttribute : Attribute;

@@ -9,7 +9,11 @@ import { setSession } from '../../auth/session';
 import { useAuth } from '../../auth/useAuth';
 import FullPageSpin from '../../auth/FullPageSpin';
 import { useSessionRestore } from '../../auth/useSessionRestore';
-import { classifyLoginError, type LoginFailure } from './authErrors';
+import {
+  ACCOUNT_LOCKED_MESSAGE,
+  classifyLoginError,
+  type LoginFailure,
+} from './authErrors';
 import LoginLayout from './LoginLayout';
 import { returnPath, type LoginLocationState } from './returnPath';
 
@@ -99,11 +103,19 @@ export default function LoginPage() {
 function FailureAlert({ failure }: { failure: LoginFailure }) {
   switch (failure.kind) {
     case 'invalid':
+      // PIN unutulmuş/geçersiz olabilir; sebep ayırt edilmediği için çıkış yolu hep görünür
       return (
         <Alert
           type="error"
           showIcon
-          title="TC kimlik numarası veya PIN hatalı"
+          title={failure.message}
+          action={
+            <Link to="/giris/pin-unuttum">
+              <Button size="small" type="primary">
+                PIN'imi unuttum
+              </Button>
+            </Link>
+          }
         />
       );
     case 'locked':
@@ -111,15 +123,7 @@ function FailureAlert({ failure }: { failure: LoginFailure }) {
         <Alert
           type="error"
           showIcon
-          title="Çok fazla hatalı deneme. Hesabınız geçici olarak kilitlendi, 15 dakika sonra tekrar deneyin."
-        />
-      );
-    case 'pinInvalidated':
-      return (
-        <Alert
-          type="warning"
-          showIcon
-          title="Güvenlik nedeniyle PIN'iniz geçersiz kılındı. 'PIN'imi unuttum' ile yeni PIN belirleyin."
+          title={ACCOUNT_LOCKED_MESSAGE}
           action={<Link to="/giris/pin-unuttum">PIN'imi unuttum</Link>}
         />
       );

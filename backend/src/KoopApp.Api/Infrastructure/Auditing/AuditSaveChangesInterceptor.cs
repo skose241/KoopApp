@@ -53,7 +53,7 @@ public sealed class AuditSaveChangesInterceptor(IServiceProvider services) : Sav
         // Kimlik bilgileri tembel çözülür (DbContext oluşturulurken döngü olmasın diye); arka plan işinde kullanıcı yoktur -> null = sistem.
         var actor = services.GetService<ICurrentUser>()?.UserId;
         var onBehalfOf = services.GetService<IActingOnBehalfOf>()?.UserId;
-        var now = DateTime.UtcNow;
+        var now = (services.GetService<TimeProvider>() ?? TimeProvider.System).GetUtcNow().UtcDateTime;
 
         // Listeyi önce kopyala: döngüde AuditLog eklemek izleyiciyi değiştirir.
         foreach (var entry in context.ChangeTracker.Entries().ToList())
@@ -161,11 +161,26 @@ public sealed class AuditSaveChangesInterceptor(IServiceProvider services) : Sav
                 continue;
             }
 
-            values[property.Metadata.Name] = current ? property.CurrentValue : property.OriginalValue;
+            // Kişisel veri: değer yerine işaret. Güncellemede yalnızca gerçekten değişen alan listelenir ("hangi alan değişti" bilgisi kalır).
+            values[property.Metadata.Name] = IsMasked(property.Metadata)
+                ? (onlyChanged ? MaskedChanged : MaskedPersonalData)
+                : current ? property.CurrentValue : property.OriginalValue;
         }
 
         return values;
     }
+
+    public const string MaskedChanged = "<değişti>";
+    public const string MaskedPersonalData = "<kişisel veri>";
+
+    // ApplicationUser'ın kişisel alanları Identity taban sınıfından geldiği için öznitelik taşıyamaz; adla belirlenir.
+    private static readonly HashSet<string> MaskedUserProperties =
+        [nameof(ApplicationUser.UserName), nameof(ApplicationUser.NormalizedUserName), nameof(ApplicationUser.Email),
+         nameof(ApplicationUser.NormalizedEmail), nameof(ApplicationUser.PhoneNumber)];
+
+    private static bool IsMasked(Microsoft.EntityFrameworkCore.Metadata.IProperty property)
+        => property.PropertyInfo?.GetCustomAttribute<AuditMaskedAttribute>() is not null
+           || (property.DeclaringType.ClrType == typeof(ApplicationUser) && MaskedUserProperties.Contains(property.Name));
 
     private static bool IsIgnored(Microsoft.EntityFrameworkCore.Metadata.IProperty property)
         => AlwaysIgnoredProperties.Contains(property.Name)

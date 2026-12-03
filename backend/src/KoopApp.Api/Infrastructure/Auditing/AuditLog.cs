@@ -30,6 +30,12 @@ public class AuditLog
     public AuditCategory Category { get; init; }
 }
 
+/// <summary>Özel olaylarda (IAuditEvents) kullanılan varlık adları; interceptor'ın yazdığı CLR tür adlarıyla AYNI olmalı (tek ad).</summary>
+public static class AuditEntityTypes
+{
+    public const string User = "ApplicationUser";
+}
+
 public static class AuditActions
 {
     public const string Created = "Created";

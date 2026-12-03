@@ -1,6 +1,7 @@
 import { delay, http, HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
 import {
+  clearSession,
   getAccessToken,
   getRefreshToken,
   getSessionSnapshot,
@@ -126,5 +127,51 @@ describe('customFetch oturum yönetimi', () => {
     expect(header).toBeNull();
     expect(refreshCalls).toBe(0);
     expect(getAccessToken()).toBe('old'); // yanlış PIN oturumu bozmaz
+  });
+
+  it('çıkış sırasında uçuştaki yenileme yanıtı gelirse oturum yeniden AÇILMAZ', async () => {
+    setSession(fakeSession('old', 'r1'));
+    server.use(
+      protectedEndpoint(),
+      http.post(`${API}/api/auth/refresh`, async () => {
+        await delay(60);
+        return HttpResponse.json(fakeSession('new', 'r2'));
+      }),
+    );
+
+    const pending = get().catch((e: unknown) => e);
+    await delay(20); // refresh uçuşta
+    clearSession('manual'); // kullanıcı çıkış yaptı
+    const result = await pending;
+
+    expect(result).toMatchObject({ status: 401 }); // istek tekrarlanmadı
+    expect(getAccessToken()).toBeNull();
+    expect(getRefreshToken()).toBeNull();
+    expect(getSessionSnapshot()).toMatchObject({
+      status: 'anonymous',
+      endReason: 'manual',
+    });
+  });
+
+  it('hata gövdesindeki code ve retryAfterSeconds ApiError üzerinde okunur', async () => {
+    server.use(
+      http.get(`${API}/x`, () =>
+        HttpResponse.json(
+          {
+            title: 'Çok sık istek',
+            detail: 'bekleyin',
+            code: 'otp_cooldown',
+            retryAfterSeconds: 42,
+          },
+          { status: 429 },
+        ),
+      ),
+    );
+    await expect(get()).rejects.toMatchObject({
+      status: 429,
+      code: 'otp_cooldown',
+      retryAfterSeconds: 42,
+      detail: 'bekleyin',
+    });
   });
 });

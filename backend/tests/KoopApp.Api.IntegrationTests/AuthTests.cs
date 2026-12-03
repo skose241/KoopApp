@@ -411,13 +411,13 @@ public class AuthTests(DatabaseFixture fixture)
 
             if (round < 3)
             {
-                // 15 dk'lık kilidin dolması (Identity gerçek saati kullanır; beklemek yerine kilit bitişi geri çekilir).
-                await ExecuteAsync("""update "Users" set "LockoutEnd" = now() - interval '1 minute' where "Id" = @id""", userId);
+                clock.Advance(TimeSpan.FromMinutes(16)); // 15 dk'lık kilit dolsun (sahte saat)
             }
         }
 
-        // 3. kilitlemeden sonra: doğru PIN bile geçmez, hesap "PIN sıfırlama gerekli".
-        Assert.Equal(HttpStatusCode.Forbidden, (await LoginAsync(client, a, Pin)).StatusCode);
+        // 3. kilitlemeden sonra: kilit süresi dolsa bile doğru PIN geçmez; yanıt diğer hatalı girişlerle AYNI 401 (durum sızdırılmaz).
+        clock.Advance(TimeSpan.FromMinutes(16));
+        Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(client, a, Pin)).StatusCode);
         Assert.Equal(AccountStatus.PasswordResetRequired, (await UserOfAsync(a)).AccountStatus);
         Assert.True(await WithDbAsync(db => db.AuditLogs.AnyAsync(l => l.Action == AuditActions.PinInvalidated && l.EntityId == userId.ToString())));
 
@@ -436,9 +436,9 @@ public class AuthTests(DatabaseFixture fixture)
     public async Task SuccessfulLogin_ResetsConsecutiveLockoutCount()
     {
         var a = await ImportMemberAsync();
-        using var client = fixture.CreateClient();
+        var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
+        using var client = fixture.CreateClientWith(clock);
         await ActivateAsync(client, a);
-        var userId = (await UserOfAsync(a)).Id;
 
         for (var i = 0; i < 5; i++)
         {
@@ -446,7 +446,7 @@ public class AuthTests(DatabaseFixture fixture)
         }
 
         Assert.Equal(1, (await UserOfAsync(a)).ConsecutiveLockoutCount);
-        await ExecuteAsync("""update "Users" set "LockoutEnd" = now() - interval '1 minute' where "Id" = @id""", userId);
+        clock.Advance(TimeSpan.FromMinutes(16));
 
         Assert.Equal(HttpStatusCode.OK, (await LoginAsync(client, a, Pin)).StatusCode);
         Assert.Equal(0, (await UserOfAsync(a)).ConsecutiveLockoutCount);
@@ -665,7 +665,7 @@ public class AuthTests(DatabaseFixture fixture)
         Assert.DoesNotContain(a.NationalId, await ScalarAsync<string>("""select u::text from "Users" u where u."Id" = @uid""", ("uid", userId)));
 
         // Beklenen olaylar yazılmış.
-        var actions = await WithDbAsync(db => db.AuditLogs.Where(l => l.EntityId == userId.ToString() && l.EntityType == "User").Select(l => l.Action).ToListAsync());
+        var actions = await WithDbAsync(db => db.AuditLogs.Where(l => l.EntityId == userId.ToString() && l.EntityType == "ApplicationUser").Select(l => l.Action).ToListAsync());
         Assert.Contains(AuditActions.ActivationCompleted, actions);
         Assert.Contains(AuditActions.LoginSucceeded, actions);
         Assert.Contains(AuditActions.LoginFailed, actions);

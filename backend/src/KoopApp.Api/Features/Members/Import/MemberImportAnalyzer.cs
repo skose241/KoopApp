@@ -12,6 +12,7 @@ internal sealed class PlannedRow
 {
     public required int RowNumber { get; init; }
     public string? Code { get; init; }
+    public string? FullName { get; init; }
     public MemberImportRowStatus Status { get; set; }
     public List<string> Errors { get; } = [];
     public List<string> Warnings { get; } = [];
@@ -44,7 +45,7 @@ internal sealed class MemberImportPlan(List<PlannedRow> rows, string periodText)
         PeriodText,
         Summary(),
         Rows.OrderBy(r => r.RowNumber)
-            .Select(r => new MemberImportRowResult(r.RowNumber, r.Code, r.Status, r.Errors, r.Warnings))
+            .Select(r => new MemberImportRowResult(r.RowNumber, r.Code, r.FullName, r.Status, r.Errors, r.Warnings))
             .ToList());
 }
 
@@ -69,6 +70,7 @@ internal sealed class MemberImportAnalyzer(
             {
                 RowNumber = r.RowNumber,
                 Code = v.Code,
+                FullName = string.IsNullOrWhiteSpace(r.FullName) ? null : r.FullName,
                 Parsed = v.Row,
                 NationalIdHash = v.Row is null ? null : protector.ComputeLookupHash(v.Row.NationalId),
             };
@@ -138,6 +140,15 @@ internal sealed class MemberImportAnalyzer(
                 row.Errors.Add($"Cep telefonu başka bir üye koduna ({otherByPhone.MemberCode}) kayıtlı.");
             }
 
+            // Hesap ele geçirmeye karşı: OTP kayıtlı telefona gider; aktif hesabın telefonunu toplu işlemle (Excel) değiştirebilen kişi
+            // o hesabı ele geçirebilir. Telefon değişikliği ayrı ve doğrulamalı bir işlemle yapılmalı.
+            // PendingActivation hesaplarda düzeltme SERBEST: henüz kimse OTP almadı/şifre belirlemedi, ilk yüklemedeki yanlış
+            // numaraların düzeltilmesi gerekebilir (kimsenin ele geçirebileceği bir hesap yok).
+            if (sameCode is not null && sameCode.PhoneNumber != p.PhoneE164 && sameCode.User!.AccountStatus != AccountStatus.PendingActivation)
+            {
+                row.Errors.Add("Aktif hesabı olan üyenin telefonu Excel ile değiştirilemez.");
+            }
+
             if (row.Errors.Count > 0)
             {
                 continue;
@@ -155,8 +166,9 @@ internal sealed class MemberImportAnalyzer(
             // Açılış bakiyesi yalnızca ilk oluşturmada yazılır; farklı değer sessizce yok sayılmasın, uyarı çıksın.
             if (balances.TryGetValue(sameCode.Id, out var stored) && stored != p.Balance)
             {
-                row.Warnings.Add(string.Create(CultureInfo.InvariantCulture,
-                    $"Açılış bakiyesi değiştirilmedi (kayıtlı: {stored:0.00}, dosyadaki: {p.Balance:0.00}); yalnızca üye ilk oluşturulurken yazılır."));
+                // Tutarlar yazılmaz: mali değer uyarı metnine (ve oradan loglara/ekranlara) sızmasın; Admin gibi mali veriyi
+                // görmemesi gereken biri de dosyayı yükleyebilir.
+                row.Warnings.Add("Dosyadaki açılış bakiyesi kayıtlı değerden farklı; açılış bakiyesi içe aktarmayla değiştirilmez.");
             }
         }
 

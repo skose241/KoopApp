@@ -2,6 +2,10 @@ import { Alert, Button, Card, Descriptions, Skeleton, Tag } from 'antd';
 import { useGetSystemStatus } from '../api/generated/koopapp';
 import { formatTurkeyTime } from '../dayjs';
 
+// Backend Development dışında yalnızca durum ve veritabanı bağlantısını döndürür (bilgi sızdırmamak için);
+// eksik alanlar "—" gösterilir.
+const DASH = '—';
+
 export default function SystemStatusPage() {
   const { data, isPending, isError, refetch, isFetching } =
     useGetSystemStatus();
@@ -48,13 +52,13 @@ export default function SystemStatusPage() {
     >
       <Descriptions column={1} bordered>
         <Descriptions.Item label="API sürümü">
-          {status.apiVersion}
+          {status.apiVersion ?? DASH}
         </Descriptions.Item>
         <Descriptions.Item label="Ortam">
-          {status.environment}
+          {status.environment ?? DASH}
         </Descriptions.Item>
         <Descriptions.Item label="Sunucu saati (Türkiye)">
-          {formatTurkeyTime(status.serverTimeUtc)}
+          {status.serverTimeUtc ? formatTurkeyTime(status.serverTimeUtc) : DASH}
         </Descriptions.Item>
         <Descriptions.Item label="Veritabanı">
           {db.connected ? (

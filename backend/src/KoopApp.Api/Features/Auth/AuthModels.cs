@@ -24,14 +24,14 @@ public enum AuthFailure
     /// <summary>Hesap kilitli (çok fazla hatalı şifre).</summary>
     LockedOut,
 
-    /// <summary>3 ardışık kilitlemeden sonra PIN geçersiz; yalnızca "şifremi unuttum" (OTP) ile yeni PIN belirlenebilir.</summary>
-    PinResetRequired,
-
     /// <summary>OTP/jeton geçersiz, süresi dolmuş ya da deneme hakkı bitmiş.</summary>
     InvalidCode,
 
     /// <summary>Şifre kurallara uymuyor (Errors dolu).</summary>
     PasswordRejected,
+
+    /// <summary>OTP yeniden gönderme bekleme süresi dolmadı (RetryAfter dolu).</summary>
+    OtpCooldown,
 
     /// <summary>Hız sınırı (RetryAfter dolu).</summary>
     RateLimited,

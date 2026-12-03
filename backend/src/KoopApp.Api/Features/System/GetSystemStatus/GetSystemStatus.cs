@@ -8,22 +8,31 @@ namespace KoopApp.Api.Features.System.GetSystemStatus;
 
 public sealed record GetSystemStatusQuery;
 
-public sealed record DatabaseStatus(bool Connected, string? Provider, string? Error);
+public sealed record DatabaseStatus(
+    bool Connected,
+    [property: global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Provider,
+    string? Error);
 
+/// <summary>
+/// Development dışında yalnızca durum ve bağlantı bilgisi döner; ortam adı, sürüm, sağlayıcı gibi alanlar null kalır ve JSON'a yazılmaz
+/// (anonim uçtan altyapı bilgisi sızdırmamak için).
+/// </summary>
 public sealed record SystemStatusResponse(
-    string ApiVersion,
-    string Environment,
-    DateTime ServerTimeUtc,
-    DatabaseStatus Database);
+    string Status,
+    DatabaseStatus Database,
+    [property: global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? ApiVersion,
+    [property: global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] string? Environment,
+    [property: global::System.Text.Json.Serialization.JsonIgnore(Condition = global::System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] DateTime? ServerTimeUtc);
 
-public sealed class GetSystemStatusHandler(KoopAppDbContext db, IHostEnvironment environment, ILogger<GetSystemStatusHandler> logger)
+public sealed class GetSystemStatusHandler(KoopAppDbContext db, IHostEnvironment environment, TimeProvider time, ILogger<GetSystemStatusHandler> logger)
     : IQueryHandler<GetSystemStatusQuery, SystemStatusResponse>
 {
     public const string DatabaseUnreachableMessage = "Veritabanına bağlanılamadı.";
 
     public async Task<SystemStatusResponse> HandleAsync(GetSystemStatusQuery query, CancellationToken cancellationToken)
     {
-        var provider = db.Database.ProviderName;
+        var detailed = environment.IsDevelopment();
+        var provider = detailed ? db.Database.ProviderName : null;
         DatabaseStatus database;
 
         try
@@ -40,9 +49,14 @@ public sealed class GetSystemStatusHandler(KoopAppDbContext db, IHostEnvironment
             database = new DatabaseStatus(false, provider, DatabaseUnreachableMessage);
         }
 
+        var status = database.Connected ? "ok" : "degraded";
+        if (!detailed)
+        {
+            return new SystemStatusResponse(status, database, null, null, null);
+        }
+
         var version = typeof(GetSystemStatusHandler).Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "unknown";
-
-        return new SystemStatusResponse(version, environment.EnvironmentName, DateTime.UtcNow, database);
+        return new SystemStatusResponse(status, database, version, environment.EnvironmentName, time.GetUtcNow().UtcDateTime);
     }
 }

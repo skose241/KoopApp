@@ -20,10 +20,12 @@ public enum MemberImportRowStatus
 }
 
 /// <param name="RowNumber">Excel'deki satır numarası (1 tabanlı).</param>
-/// <param name="MemberCode">Okunabildiyse üye kodu; yoksa null. Rapor kişisel veri (TC, telefon, ad) taşımaz.</param>
+/// <param name="MemberCode">Okunabildiyse üye kodu; yoksa null.</param>
+/// <param name="FullName">Dosyadaki ad (önizleme tablosu için). Kişisel veridir ama raporu yalnızca dosyayı yükleyen, içe aktarma yetkisi olan kişi görür. TC/telefon yine raporda yoktur.</param>
 public sealed record MemberImportRowResult(
     int RowNumber,
     string? MemberCode,
+    string? FullName,
     MemberImportRowStatus Status,
     IReadOnlyList<string> Errors,
     IReadOnlyList<string> Warnings);

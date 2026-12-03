@@ -90,6 +90,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
     .Configure<IOptions<JwtOptions>, TimeProvider>((options, jwt, time) => JwtBearerSetup.Configure(options, jwt.Value, time));
 builder.Services.AddSingleton<IAccessTokenService, AccessTokenService>();
 builder.Services.AddScoped<IAuthSessionIssuer, AuthSessionIssuer>();
+builder.Services.AddScoped<ILoginThrottle, LoginThrottleService>();
 builder.Services.AddSingleton<IKeyedHasher, KeyedHasher>();
 builder.Services.AddScoped<BootstrapAdminSeeder>();
 builder.Services.AddOptions<BootstrapAdminOptions>().BindConfiguration(BootstrapAdminOptions.SectionName);
@@ -120,15 +121,10 @@ builder.Services.AddRateLimiter(options =>
     });
     options.OnRejected = async (context, cancellationToken) =>
     {
-        context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
-        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
-        {
-            context.HttpContext.Response.Headers.RetryAfter = ((int)retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        }
-
-        await context.HttpContext.Response.WriteAsJsonAsync(
-            new Microsoft.AspNetCore.Mvc.ProblemDetails { Status = StatusCodes.Status429TooManyRequests, Title = "Çok sık istek. Lütfen biraz bekleyin." },
-            options: null, contentType: "application/problem+json", cancellationToken: cancellationToken);
+        var seconds = context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter) ? (int)retryAfter.TotalSeconds : 60;
+        await ApiProblem.Result(StatusCodes.Status429TooManyRequests, "Çok sık istek",
+                "Çok fazla istek gönderdiniz. Lütfen biraz bekleyip tekrar deneyin.", ApiErrorCodes.RateLimited, seconds)
+            .ExecuteAsync(context.HttpContext);
     };
 });
 
@@ -140,12 +136,17 @@ var dataProtection = builder.Services.AddDataProtection()
 if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name != "GetDocument.Insider")
 {
     dataProtection.PersistKeysToDbContext<KoopAppDbContext>();
+    // Anahtar halkası sertifikayla şifrelenir (yapılandırıldıysa). Development/Testing dışında zorunlu: bkz. SecurityStartupCheck.
+    var certificateOptions = new DataProtectionCertificateOptions();
+    builder.Configuration.GetSection(DataProtectionCertificateOptions.SectionName).Bind(certificateOptions);
+    dataProtection.ApplyCertificateProtection(certificateOptions);
 }
 builder.Services.AddOptions<NationalIdOptions>().BindConfiguration(NationalIdOptions.SectionName);
 builder.Services.AddOptions<MemberImportOptions>().BindConfiguration(MemberImportOptions.SectionName);
 builder.Services.AddSingleton<INationalIdProtector, NationalIdProtector>();
 builder.Services.AddScoped<IAuditEvents, AuditEvents>();
 builder.Services.AddScoped<MemberImportAnalyzer>();
+builder.Services.AddSingleton<ImportGate>(); // uygulama genelinde eşzamanlı içe aktarma sınırı
 
 builder.Services.AddCqrs(typeof(Program).Assembly);
 
@@ -172,8 +173,11 @@ builder.Services.AddCors(options => options.AddPolicy(DevCorsPolicy, policy => p
 
 var app = builder.Build();
 
-app.UseExceptionHandler();
+// SIRA ÖNEMLİ: istek günlüğü DIŞTA, hata yöneticisi İÇTE. Beklenen hatalar (doğrulama 400 vb.) hata yöneticisince yanıta çevrilir ve günlükçüye
+// istisna olarak ulaşmaz; böylece 4xx istekler ERR + stack trace değil, Information olarak yazılır. Beklenmeyen hatanın stack trace'i
+// GlobalExceptionHandler'da bir kez loglanır.
 app.UseSerilogRequestLogging();
+app.UseExceptionHandler();
 
 if (app.Environment.IsDevelopment())
 {

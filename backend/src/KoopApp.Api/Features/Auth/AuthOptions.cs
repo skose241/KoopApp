@@ -14,6 +14,9 @@ public sealed class JwtOptions
 
     public int AccessTokenMinutes { get; set; } = 15;
     public int RefreshTokenDays { get; set; } = 30;
+
+    /// <summary>Bir oturum ailesinin (giriş) mutlak ömrü: rotasyonla sürekli yenilense bile bu süre sonunda yeniden giriş gerekir.</summary>
+    public int RefreshFamilyMaxDays { get; set; } = 90;
 }
 
 /// <summary>Auth uç noktalarının IP başına istek sınırı (ASP.NET Core rate limiter).</summary>

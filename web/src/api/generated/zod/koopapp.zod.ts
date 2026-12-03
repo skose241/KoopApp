@@ -127,14 +127,15 @@ export const LogoutBody = zod.object({
 export const LogoutResponse = zod.void();
 
 export const GetSystemStatusResponse = zod.object({
-  apiVersion: zod.string(),
-  environment: zod.string(),
-  serverTimeUtc: zod.iso.datetime({ offset: true }),
+  status: zod.string(),
   database: zod.object({
     connected: zod.boolean(),
     provider: zod.string().nullable(),
     error: zod.string().nullable(),
   }),
+  apiVersion: zod.string().nullable(),
+  environment: zod.string().nullable(),
+  serverTimeUtc: zod.iso.datetime({ offset: true }).nullable(),
 });
 
 export const ListRolesResponseItem = zod.object({
@@ -260,6 +261,7 @@ export const PreviewMemberImportResponse = zod.object({
     zod.object({
       rowNumber: zod.int(),
       memberCode: zod.string().nullable(),
+      fullName: zod.string().nullable(),
       status: zod.enum(['Create', 'Update', 'Unchanged', 'Error']),
       errors: zod.array(zod.string()),
       warnings: zod.array(zod.string()),
@@ -292,6 +294,7 @@ export const ImportMembersResponse = zod.object({
     zod.object({
       rowNumber: zod.int(),
       memberCode: zod.string().nullable(),
+      fullName: zod.string().nullable(),
       status: zod.enum(['Create', 'Update', 'Unchanged', 'Error']),
       errors: zod.array(zod.string()),
       warnings: zod.array(zod.string()),

@@ -47,7 +47,9 @@ public class AuditTests(DatabaseFixture fixture)
         Assert.Null(log.OldValues);
         Assert.Null(log.ActorUserId); // HTTP bağlamı yok -> sistem
         using var json = JsonDocument.Parse(log.NewValues!);
-        Assert.Equal("Ayşe Yılmaz", json.RootElement.GetProperty("FullName").GetString());
+        // KVKK: kişisel alanın değeri değil işareti yazılır.
+        Assert.Equal("<kişisel veri>", json.RootElement.GetProperty("FullName").GetString());
+        Assert.DoesNotContain("Ayşe", log.NewValues);
         Assert.DoesNotContain(SecretHash, log.NewValues);
         Assert.DoesNotContain(SecretStamp, log.NewValues);
         Assert.False(json.RootElement.TryGetProperty("PasswordHash", out _));
@@ -70,8 +72,10 @@ public class AuditTests(DatabaseFixture fixture)
         var update = Assert.Single(logs, l => l.Action == AuditActions.Updated);
         using var oldJson = JsonDocument.Parse(update.OldValues!);
         using var newJson = JsonDocument.Parse(update.NewValues!);
-        Assert.Equal("Eski Ad", oldJson.RootElement.GetProperty("FullName").GetString());
-        Assert.Equal("Yeni Ad", newJson.RootElement.GetProperty("FullName").GetString());
+        Assert.Equal("<değişti>", oldJson.RootElement.GetProperty("FullName").GetString());
+        Assert.Equal("<değişti>", newJson.RootElement.GetProperty("FullName").GetString());
+        Assert.DoesNotContain("Eski Ad", update.OldValues + update.NewValues);
+        Assert.DoesNotContain("Yeni Ad", update.OldValues + update.NewValues);
         Assert.Single(oldJson.RootElement.EnumerateObject()); // yalnızca değişen alan
         Assert.Single(newJson.RootElement.EnumerateObject());
     }

@@ -42,7 +42,7 @@ public static class PermissionCatalog
         P(Permissions.MembersRecordsViewAll, "Tüm üyelerin bilgilerini görüntüleme", GroupMembers, false, E, A, B, Ad),
         P(Permissions.MembersRecordsViewBasic, "Üyelerin yalnızca temel bilgisini (ad, üye no) görme; TC ve telefon görünmez", GroupMembers, false, C),
         P(Permissions.MembersRecordsManage, "Üye ekleme ve düzenleme", GroupMembers, false, A, Ad),
-        P(Permissions.MembersRecordsImport, "Excel'den üye içe aktarma", GroupMembers, false, A, Ad),
+        P(Permissions.MembersRecordsImport, "Excel'den üye içe aktarma", GroupMembers, false, A),
         P(Permissions.MembersRecordsDeactivate, "Üyeyi pasifleştirme", GroupMembers, false, B, Ad),
         P(Permissions.UsersRolesManage, "Kullanıcı ve rol yönetimi (rol atama, rol izinlerini değiştirme)", GroupMembers, false, Ad),
 

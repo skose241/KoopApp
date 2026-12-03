@@ -37,24 +37,27 @@ internal sealed class StartOtpHandler(
         var phoneHash = hasher.Compute("phone", phone);
 
         // --- Hız sınırları: eşleşme olsun olmasın AYNI sayaçlar (aksi halde 429 hesabın varlığını ele verir). ---
+        // KARAR: bekleme (60 sn) ve saatlik sınır (5) (TC, telefon) ÇİFTİ başına sayılır, TC başına değil. Neden: TC başına sayılsaydı
+        // kurbanın TC'sini bilen biri yanlış telefonlarla istek yağdırıp kurbanın OTP alma hakkını bitirebilirdi (hizmet engelleme).
+        // Telefon başına ve IP başına sınırlar ayrıca durur (SMS bombalama / toplu deneme için).
         var windowStart = now - AuthPolicy.OtpHourlyWindow;
-        var byNationalId = await db.OtpChallenges.AsNoTracking()
-            .Where(c => c.NationalIdHash == nationalIdHash && c.CreatedAtUtc >= windowStart)
+        var byPair = await db.OtpChallenges.AsNoTracking()
+            .Where(c => c.NationalIdHash == nationalIdHash && c.PhoneHash == phoneHash && c.CreatedAtUtc >= windowStart)
             .Select(c => c.CreatedAtUtc).ToListAsync(cancellationToken);
         var byPhone = await db.OtpChallenges.AsNoTracking()
             .Where(c => c.PhoneHash == phoneHash && c.CreatedAtUtc >= windowStart)
             .Select(c => c.CreatedAtUtc).ToListAsync(cancellationToken);
 
-        if (byNationalId.Count > 0)
+        if (byPair.Count > 0)
         {
-            var wait = byNationalId.Max() + AuthPolicy.OtpResendCooldown - now;
+            var wait = byPair.Max() + AuthPolicy.OtpResendCooldown - now;
             if (wait > TimeSpan.Zero)
             {
-                return AuthResult<bool>.Fail(AuthFailure.RateLimited, retryAfter: wait);
+                return AuthResult<bool>.Fail(AuthFailure.OtpCooldown, retryAfter: wait);
             }
         }
 
-        foreach (var requests in new[] { byNationalId, byPhone })
+        foreach (var requests in new[] { byPair, byPhone })
         {
             if (requests.Count >= AuthPolicy.MaxOtpRequestsPerHour)
             {

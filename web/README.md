@@ -113,3 +113,15 @@ testlerde her zaman açıktır.
 | `/uyeler`                                          | `Members.Records.View.All` ya da `Members.Records.View.Basic` (Basic'te TC/telefon sütunları yok) |
 | `/uyeler/ice-aktar`                                | `Members.Records.Import`                                                                          |
 | `/roller` (yalnızca görüntüleme)                   | `Users.Roles.Manage`                                                                              |
+
+## Üretim derlemesi: API adresi
+
+`npm run build` (production) için `VITE_API_BASE_URL` **zorunludur**; tanımlı değilse build hata verir (istemci sessizce
+`localhost`'a gitmesin diye). Örnek: `VITE_API_BASE_URL=https://api.ornek.com npm run build`. Geliştirmede (`npm run dev`)
+varsayılan `http://localhost:5080` kalır.
+
+## Hata biçimi
+
+Backend hataları ProblemDetails'tir: `title` kısa sabit metin, kullanıcıya gösterilecek açıklama `detail`, ayırt edici `code`
+(ör. `invalid_credentials`, `account_locked`, `otp_cooldown`, `rate_limited`, `import_busy`). İstemci davranışı **code'a** göre
+seçilir; durum koduna ya da metne göre değil (`src/pages/login/authErrors.ts`).

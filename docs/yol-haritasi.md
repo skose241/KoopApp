@@ -50,5 +50,6 @@
 
 ### Faz 7 — Yayına alma
 * VPS kurulumu, Caddy, yedekleme, gerçek verilerin aktarılması
+* **Yayın güvenliği (Faz 1 incelemesinden):** proxy arkasında `ForwardedHeaders` (rate limit gerçek IP'ye göre çalışsın); production CORS yapılandırması, HSTS ve güvenlik başlıkları; web build'inde `VITE_API_BASE_URL` zorunlu.
 * **Yetkili roller için iki adımlı giriş:** Muhasebe, Yönetim Kurulu ve Admin girişinde PIN'e ek olarak SMS ile OTP şartı. (En geç yayından önce; uygun bir anda daha erken de yapılabilir. Hangi rollerde isteneceği izin/rol ayarına bağlanmalı, rol adına değil.)
 * **Anahtar güvenliği:** Data Protection anahtarlarını sertifikayla (şifreli `.pfx`) koruma; yayından önce oluşmuş şifresiz anahtarlar için bir kez **anahtar rotasyonu** (TC'leri yeni anahtarla yeniden şifreleme, eski anahtarı iptal); `NationalId:HashKey` değişirse tüm arama özetlerinin yeniden hesaplanması. Anahtarların sunucu dışına yedeklenmesi.

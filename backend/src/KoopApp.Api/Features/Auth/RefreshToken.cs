@@ -33,6 +33,9 @@ public class RefreshToken
 
     public DateTime ExpiresAtUtc { get; init; }
 
+    /// <summary>Ailenin mutlak bitişi (ilk girişten + 90 gün). Rotasyonla üretilen token'lar bunu aşamaz; çalınmış bir token zinciri sonsuza dek yaşatılamaz.</summary>
+    public DateTime FamilyExpiresAtUtc { get; init; }
+
     /// <summary>Rotasyonla kullanıldı (yenisi üretildi).</summary>
     public DateTime? UsedAtUtc { get; set; }
 

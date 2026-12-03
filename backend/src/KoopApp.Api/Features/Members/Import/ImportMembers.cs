@@ -1,5 +1,6 @@
 using KoopApp.Api.Authorization;
 using KoopApp.Api.Common.Cqrs;
+using KoopApp.Api.Common.Errors;
 using KoopApp.Api.Identity;
 using KoopApp.Api.Infrastructure.Auditing;
 using KoopApp.Api.Infrastructure.Persistence;
@@ -24,13 +25,15 @@ internal sealed class ImportMembersHandler(
     KoopAppDbContext db,
     INationalIdProtector protector,
     ILookupNormalizer normalizer,
-    IAuditEvents auditEvents)
+    IAuditEvents auditEvents,
+    ImportGate gate)
     : ICommandHandler<ImportMembersCommand, MemberImportReport>
 {
     private const string Source = "ExcelImport";
 
     public async Task<MemberImportReport> HandleAsync(ImportMembersCommand command, CancellationToken cancellationToken)
     {
+        using var lease = gate.Enter(); // doluysa 429 + import_busy
         var periodText = command.OpeningBalancePeriod.Trim();
         var plan = await analyzer.AnalyzeAsync(command.Content, periodText, cancellationToken);
         if (plan.HasErrors)
@@ -116,7 +119,16 @@ internal sealed class ImportMembersHandler(
                 summary.WarningCount,
             });
 
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is Npgsql.PostgresException { SqlState: Npgsql.PostgresErrorCodes.UniqueViolation })
+        {
+            // Analizle yazma arasında başka bir içe aktarma aynı üye kodu/TC/telefonu yazdı (yarış): 500 yerine anlaşılır 409.
+            throw new ImportConflictException();
+        }
+
         return plan.ToReport(applied: true);
     }
 }

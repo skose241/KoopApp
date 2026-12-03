@@ -99,4 +99,8 @@ jobs:
         run: npm test -- --run
 
       - name: Build
+        # Production build'i VITE_API_BASE_URL olmadan bilerek hata verir (istemci sessizce
+        # localhost'a gitmesin diye). CI yalnızca derlenebildiğini kontrol ettiği için yer tutucu adres yeterli.
+        env:
+          VITE_API_BASE_URL: https://api.example.invalid
         run: npm run build

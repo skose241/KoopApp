@@ -11,11 +11,15 @@
 4. **Kendi kaydı üzerinde işlem serbesttir:** Bir kişi, yetkisi varsa kendisiyle ilgili işlemleri de yapabilir (örn. hem çalışan hem çiftçi olan kişi kendi su başvurusunu yerleştirebilir). Sistem bunu engellemez.
    * **Neden:** Kooperatifte bazı işleri tek kişi yürütür; onu onaylayacak ikinci bir kişi yoktur ve engelleme işi kilitler. Denetim, aşağıdaki işlem kaydı ile sağlanır: bu tür işlemler kayıtta açıkça görülebilir.
 5. **İşlem kaydı (audit):** Veri değiştiren her işlemde **kim yaptı**, **kimin adına yaptı**, **ne zaman** ve **eski/yeni değer** saklanır. Bu kayıtlar silinemez ve düzenlenemez. Sistemin denetim mekanizması budur.
+   * **Kişisel veri istisnası (KVKK):** Ad, telefon gibi kişisel alanlar değiştiğinde kayda yalnızca **"değişti"** bilgisi yazılır (kim, ne zaman, hangi alan); eski/yeni değer yazılmaz. TC hiç yazılmaz. Mali değerler (tutarlar) eski/yeni değerleriyle tam yazılır.
+   * **Neden:** Silinemez kayıtta kişisel veri tutulursa, KVKK kapsamındaki silme/anonimleştirme talepleri yerine getirilemez.
 6. **Rol izinlerini kim değiştirir:** Yalnızca Admin, yönetim kurulunun talebiyle. Her değişiklik işlem kaydına düşer.
 7. **İki aşamalı onay (para işlemleri):** Aylık hakediş muhasebe tarafından hazırlanır, yönetim kurulu tarafından onaylanınca kesinleşir ve o ay kilitlenir. Kilitli aydaki hiçbir mali kayıt değiştirilemez; düzeltme gerekirse sonraki aya **düzeltme kaydı** olarak girilir.
    * **Neden:** Çiftçiye ödeme yapıldıktan sonra geçmiş ayın değişmesi, ödenen tutarla sistemdeki tutarın tutmamasına yol açar.
 8. **Admin mali veriye erişemez:** Admin yalnızca teknik yönetim yapar (kullanıcı/rol, sistem ayarları). Süt, borç ve hakediş verilerini göremez ve değiştiremez. Mali düzeltmeleri muhasebe yapar.
    * **Neden:** Teknik erişimi olan kişinin aynı zamanda para kayıtlarını değiştirebilmesi kötüye kullanıma ve hataya açık bir kapı olur.
+   * **Dolaylı yollar da kapalıdır:** Admin'in mali veriye dolaylı ulaştığı işlemlere de izin verilmez (örn. açılış bakiyesi içeren Excel içe aktarma). Rol yönetimi yazılırken sunucu, Admin rolüne mali izin eklenmesini **reddetmelidir**.
+   * **Hesap ele geçirmeye karşı:** Aktif hesabı olan bir kullanıcının telefonu toplu işlemlerle (Excel) değiştirilemez; telefon değişikliği ayrı ve doğrulamalı bir işlemle yapılır (OTP o telefona gittiği için telefonu değiştiren, hesabı ele geçirebilir).
 
 ## Roller
 
@@ -38,7 +42,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Üye bilgilerini görüntüleme | 👤 | ✅ | ✅ ¹ | ✅ | ✅ | ✅ |
 | Üye ekleme/düzenleme | | | | ✅ | | ✅ |
-| Excel'den üye içe aktarma | | | | ✅ | | ✅ |
+| Excel'den üye içe aktarma ⁵ | | | | ✅ | | |
 | Üyeyi pasifleştirme | | | | | ✅ | ✅ |
 | Kullanıcı ve rol yönetimi | | | | | | ✅ |
 
@@ -83,6 +87,8 @@
 
 ² Kasiyer yalnızca kendi girdiği alışveriş işlemlerini görür.
 
+⁵ Excel içe aktarma açılış bakiyesi (mali veri) içerdiği için yalnızca Muhasebe'dedir; Admin'den 2026-12-03 incelemesi sonrası kaldırıldı.
+
 ⁴ Kasiyer yalnızca muhasebenin onayladığı bir nakit borç talebini ödeyebilir; onaysız nakit borç girilemez. Ödenen tutar onaylanan tutarı aşamaz.
 
 ### Hakediş ve raporlar
@@ -110,3 +116,4 @@
 * Alışveriş merkezi için ayrı **Kasiyer** rolü. Nakit borç iki adımlı: **muhasebe onaylar, kasiyer kasadan öder** ve fişi girer.
 * Admin mali verilere erişemez; yalnızca teknik yönetim yapar.
 * Çıkar çatışması kuralı **uygulanmaz**: yetkisi olan kişi kendisiyle ilgili işlemi de yapabilir. Denetim işlem kaydı (audit) ile sağlanır.
+* Faz 1 incelemesi sonrası: Excel içe aktarma yalnızca Muhasebe'de; audit'te kişisel alanlar için yalnızca "değişti" yazılır; aktif hesabın telefonu Excel'le değiştirilemez; Admin rolüne mali izin eklenemez (sunucu kuralı).

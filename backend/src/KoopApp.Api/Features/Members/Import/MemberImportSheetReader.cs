@@ -24,6 +24,9 @@ internal static class MemberImportSheetReader
 
     public static IReadOnlyList<RawMemberRow> Read(Stream content)
     {
+        // Zip bomb / aşırı büyük sayfa denetimi ClosedXML'den ÖNCE yapılır (bkz. XlsxSafetyInspector).
+        XlsxSafetyInspector.Inspect(content);
+
         XLWorkbook workbook;
         try
         {

@@ -54,7 +54,7 @@ internal sealed class RefreshHandler(KoopAppDbContext db, IAuthSessionIssuer ses
             return AuthResult<AuthSessionResponse>.Fail(AuthFailure.InvalidCredentials);
         }
 
-        var session = sessions.Issue(user, token.FamilyId);
+        var session = sessions.Issue(user, token.FamilyId, token.FamilyExpiresAtUtc);
         await db.SaveChangesAsync(cancellationToken);
         return AuthResult<AuthSessionResponse>.Ok(session);
     }
@@ -65,7 +65,7 @@ internal sealed class RefreshHandler(KoopAppDbContext db, IAuthSessionIssuer ses
         // Hangisinin meşru olduğu bilinemez; ailenin tamamı iptal edilir, kullanıcı yeniden giriş yapar.
         await db.RefreshTokens.Where(t => t.FamilyId == token.FamilyId && t.RevokedAtUtc == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAtUtc, now), cancellationToken);
-        audit.Record(db, AuditActions.RefreshTokenReuseDetected, "User", token.UserId.ToString(), AuditCategory.Technical,
+        audit.Record(db, AuditActions.RefreshTokenReuseDetected, AuditEntityTypes.User, token.UserId.ToString(), AuditCategory.Technical,
             new { token.FamilyId }, token.UserId);
         await db.SaveChangesAsync(cancellationToken);
         return AuthResult<AuthSessionResponse>.Fail(AuthFailure.InvalidCredentials);

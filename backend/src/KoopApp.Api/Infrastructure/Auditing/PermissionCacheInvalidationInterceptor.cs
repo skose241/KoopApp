@@ -56,9 +56,14 @@ public sealed class PermissionCacheInvalidationInterceptor(PermissionCache permi
             return;
         }
 
+        // Yalnızca izni etkileyen değişimler: rol izni, kullanıcı-rol ataması ve kullanıcının IsActive'i.
+        // Her kullanıcı güncellemesinde (ör. her başarısız girişte AccessFailedCount) önbelleği silmek tüm kullanıcıların izin
+        // sorgusunu tetiklerdi; bir saldırgan yanlış PIN yağdırarak önbelleği sürekli boşaltabilirdi.
         _pending = context.ChangeTracker.Entries().Any(e =>
             e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted
-            && e.Entity is IdentityRoleClaim<Guid> or IdentityUserRole<Guid> or ApplicationUser or ApplicationRole);
+            && (e.Entity is IdentityRoleClaim<Guid> or IdentityUserRole<Guid>
+                || (e.Entity is ApplicationUser && e.State == EntityState.Modified && e.Property(nameof(ApplicationUser.IsActive)).IsModified)
+                || (e.Entity is ApplicationUser && e.State == EntityState.Deleted)));
     }
 
     private void Flush()

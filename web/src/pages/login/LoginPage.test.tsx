@@ -7,8 +7,9 @@ import { server } from '../../test/server';
 import { API, fakeSession, renderApp, typeOtp } from '../../test/utils';
 
 const TC = '12345678264'; // geçerli sahte TC
-const problem = (status: number, title: string) =>
-  HttpResponse.json({ title, status }, { status });
+// Backend ProblemDetails: title kısa sabit, kullanıcı metni detail, ayırt edici code
+const problem = (status: number, title: string, code: string, detail: string) =>
+  HttpResponse.json({ title, status, code, detail }, { status });
 
 const fillAndSubmit = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.type(await screen.findByLabelText('TC kimlik numarası'), TC);
@@ -25,36 +26,52 @@ describe('Giriş sayfası', () => {
     expect(screen.getByText('PIN (6 haneli)')).toBeInTheDocument();
   });
 
-  it.each([
-    [
-      401,
-      'TC kimlik no ya da şifre hatalı.',
-      'TC kimlik numarası veya PIN hatalı',
-    ],
-    [
-      429,
-      'Çok fazla hatalı şifre girildi.',
-      'Çok fazla hatalı deneme. Hesabınız geçici olarak kilitlendi, 15 dakika sonra tekrar deneyin.',
-    ],
-    [
-      403,
-      'Şifreniz güvenlik nedeniyle geçersiz kılındı.',
-      "Güvenlik nedeniyle PIN'iniz geçersiz kılındı. 'PIN'imi unuttum' ile yeni PIN belirleyin.",
-    ],
-  ])('%i yanıtında Türkçe mesaj gösterir', async (status, title, expected) => {
+  it('401 invalid_credentials: backend detail metni ve belirgin PIN sıfırlama bağlantısı gösterilir', async () => {
+    const detail =
+      "TC kimlik numarası ya da PIN hatalı. PIN'inizi unuttuysanız 'PIN'imi unuttum'u kullanın.";
     server.use(
-      http.post(`${API}/api/auth/login`, () => problem(status, title)),
+      http.post(`${API}/api/auth/login`, () =>
+        problem(401, 'Giriş başarısız', 'invalid_credentials', detail),
+      ),
     );
     renderApp('/giris');
     await fillAndSubmit(userEvent.setup());
-    expect(await screen.findByText(expected)).toBeInTheDocument();
-    if (status === 403) {
-      // PIN geçersiz: sıfırlama akışına bağlantı sunulur
-      expect(
-        screen.getAllByRole('link', { name: "PIN'imi unuttum" })[0],
-      ).toHaveAttribute('href', '/giris/pin-unuttum');
-    }
+    expect(await screen.findByText(detail)).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: "PIN'imi unuttum" }).closest('a'),
+    ).toHaveAttribute('href', '/giris/pin-unuttum');
     expect(getRefreshToken()).toBeNull();
+  });
+
+  it('429 account_locked: kilit mesajı gösterilir', async () => {
+    server.use(
+      http.post(`${API}/api/auth/login`, () =>
+        problem(429, 'Hesap kilitli', 'account_locked', 'kilitli'),
+      ),
+    );
+    renderApp('/giris');
+    await fillAndSubmit(userEvent.setup());
+    expect(
+      await screen.findByText(
+        "Çok fazla hatalı deneme. Hesabınız geçici olarak kilitlendi, 15 dakika sonra tekrar deneyin ya da 'PIN'imi unuttum'u kullanın.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('429 rate_limited: ayrı mesaj gösterilir (hesap kilidi değil)', async () => {
+    server.use(
+      http.post(`${API}/api/auth/login`, () =>
+        problem(429, 'Çok sık istek', 'rate_limited', 'x'),
+      ),
+    );
+    renderApp('/giris');
+    await fillAndSubmit(userEvent.setup());
+    expect(
+      await screen.findByText(
+        'Çok fazla istek gönderildi, lütfen biraz bekleyin.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/kilitlendi/)).not.toBeInTheDocument();
   });
 
   it('geçersiz TC ve eksik PIN sunucuya gitmeden uyarılır', async () => {

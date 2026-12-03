@@ -27,13 +27,14 @@ internal sealed class SetPasswordHandler(
     IAuthSessionIssuer sessions,
     IAuditEvents audit,
     INationalIdProtector protector,
+    ILoginThrottle throttle,
     TimeProvider time) : ICommandHandler<SetPasswordCommand, AuthResult<AuthSessionResponse>>
 {
     public async Task<AuthResult<AuthSessionResponse>> HandleAsync(SetPasswordCommand command, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow().UtcDateTime;
         var tokenHash = RefreshToken.Hash(command.PasswordSetupToken);
-        var challenge = await db.OtpChallenges.FirstOrDefaultAsync(c => c.SetupTokenHash == tokenHash, cancellationToken);
+        var challenge = await db.OtpChallenges.AsNoTracking().FirstOrDefaultAsync(c => c.SetupTokenHash == tokenHash, cancellationToken);
         if (challenge is not { UserId: { } userId } || !challenge.IsSetupTokenUsable(now))
         {
             return AuthResult<AuthSessionResponse>.Fail(AuthFailure.InvalidCode);
@@ -67,14 +68,24 @@ internal sealed class SetPasswordHandler(
             }
         }
 
+        // Jetonu atomik tüket: aynı jetonla eşzamanlı iki istekten yalnızca biri devam eder.
+        var claimed = await RawSql.ExecuteAsync(db, """
+            UPDATE "OtpChallenges" SET "SetupTokenUsedAtUtc" = @now
+            WHERE "Id" = @id AND "SetupTokenUsedAtUtc" IS NULL AND "SetupTokenExpiresAtUtc" > @now
+            RETURNING 1
+            """, cancellationToken, ("id", challenge.Id), ("now", now));
+        if (claimed != 1)
+        {
+            return AuthResult<AuthSessionResponse>.Fail(AuthFailure.InvalidCode);
+        }
+
         var wasReset = user.AccountStatus != AccountStatus.PendingActivation;
         user.PasswordHash = userManager.PasswordHasher.HashPassword(user, command.NewPassword);
         user.SecurityStamp = Guid.NewGuid().ToString("N");
         user.AccountStatus = AccountStatus.Active;
         user.ConsecutiveLockoutCount = 0;
-        user.AccessFailedCount = 0;
-        user.LockoutEnd = null; // PIN'ini unutan kullanıcı kilitliyse kilit de açılır (OTP sahibi olduğunu kanıtladı)
-        challenge.SetupTokenUsedAtUtc = now;
+        // Kilit/sayaç da sıfırlanır: PIN'ini unutan kullanıcı OTP sahibi olduğunu kanıtladı.
+        await throttle.ResetAsync(user.NationalIdHash ?? string.Empty, cancellationToken);
 
         if (wasReset)
         {
@@ -83,7 +94,7 @@ internal sealed class SetPasswordHandler(
                 .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAtUtc, now), cancellationToken);
         }
 
-        audit.Record(db, wasReset ? AuditActions.PasswordReset : AuditActions.ActivationCompleted, "User", user.Id.ToString(),
+        audit.Record(db, wasReset ? AuditActions.PasswordReset : AuditActions.ActivationCompleted, AuditEntityTypes.User, user.Id.ToString(),
             AuditCategory.Technical, null, user.Id);
         var session = sessions.Issue(user);
 
@@ -91,9 +102,9 @@ internal sealed class SetPasswordHandler(
         {
             await db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateException)
         {
-            // Aynı jeton eşzamanlı iki istekte kullanıldı: yalnızca biri başarılı olur.
+            // Kullanıcı satırı aynı anda başka bir işlemle değişti (eşzamanlılık): 500 yerine başarısız say, kullanıcı yeniden dener.
             return AuthResult<AuthSessionResponse>.Fail(AuthFailure.InvalidCode);
         }
 

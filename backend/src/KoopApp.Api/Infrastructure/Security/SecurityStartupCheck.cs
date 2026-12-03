@@ -10,7 +10,7 @@ namespace KoopApp.Api.Infrastructure.Security;
 /// Güvenlik yapılandırması eksik/yanlışsa uygulamanın AÇILMASINI engeller (hızlı başarısız ol).
 /// </summary>
 // Neden açılışta: TC hash anahtarı sessizce boş kalırsa ilk içe aktarmada patlar ya da (daha kötüsü) zayıf anahtarla veri yazılır.
-public sealed class SecurityStartupCheck(IServiceProvider services, IHostEnvironment environment) : IHostedService
+public sealed class SecurityStartupCheck(IServiceProvider services, IHostEnvironment environment, IConfiguration configuration) : IHostedService
 {
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -30,6 +30,19 @@ public sealed class SecurityStartupCheck(IServiceProvider services, IHostEnviron
             throw new InvalidOperationException(
                 $"'{JwtOptions.SectionName}:SigningKey' tanımlı değil ya da {JwtOptions.MinimumSigningKeyLength} karakterden kısa. " +
                 "Production'da ortam değişkeniyle verin (Jwt__SigningKey). Değişirse tüm access token'lar geçersiz olur.");
+        }
+
+        // Data Protection anahtarları şifresiz kalamaz (Development/Testing hariç): veritabanı sızarsa şifreli TC'ler de çözülür.
+        if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
+        {
+            var certificate = new DataProtectionCertificateOptions();
+            configuration.GetSection(DataProtectionCertificateOptions.SectionName).Bind(certificate);
+            if (!certificate.IsConfigured || !File.Exists(certificate.CertificatePath))
+            {
+                throw new InvalidOperationException(
+                    "Data Protection anahtar şifrelemesi yapılandırılmamış: 'DataProtection:CertificatePath' (var olan bir .pfx dosyası) ve " +
+                    "ortam değişkeniyle 'DataProtection__CertificatePassword' verilmeli. Anahtarlar veritabanında şifresiz bırakılamaz.");
+            }
         }
 
         // SMS sender: OTP gönderilemeyen bir sistem kimsenin giremediği sistemdir. Gerçek sağlayıcı Faz 5'te; o zamana dek

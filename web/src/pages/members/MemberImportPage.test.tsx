@@ -21,6 +21,7 @@ const report = (error: number, applied = false) => ({
     {
       rowNumber: 2,
       memberCode: 'KOY-001',
+      fullName: 'Ali Veli',
       status: 'Create',
       errors: [],
       warnings: [],
@@ -120,7 +121,8 @@ describe('Üye içe aktarma', () => {
       http.post(`${API}/api/members/import/preview`, () =>
         HttpResponse.json(
           {
-            title: 'Dosyada zorunlu sütun eksik.',
+            title: 'Geçersiz istek',
+            code: 'bad_request',
             detail: 'Eksik başlıklar: TC Kimlik No',
           },
           { status: 400 },
@@ -129,9 +131,7 @@ describe('Üye içe aktarma', () => {
     );
     renderApp('/uyeler/ice-aktar');
     await uploadAndPreview(userEvent.setup());
-    expect(
-      await screen.findByText('Dosyada zorunlu sütun eksik.'),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Geçersiz istek')).toBeInTheDocument();
     expect(
       screen.getByText('Eksik başlıklar: TC Kimlik No'),
     ).toBeInTheDocument();
@@ -150,4 +150,70 @@ describe('Üye içe aktarma', () => {
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Önizle/ })).toBeDisabled();
   });
+
+  it('önizlemede Ad Soyad sütunu ve sunucu uyarı/hata metinleri olduğu gibi gösterilir', async () => {
+    signInWith([Permissions.MembersRecordsImport]);
+    const r = report(1);
+    r.rows[1].warnings = ['Açılış bakiyesi mevcut üyede değiştirilmedi.'];
+    r.rows[2].errors = [
+      'Aktif hesabı olan üyenin telefonu Excel ile değiştirilemez.',
+    ];
+    server.use(
+      http.post(`${API}/api/members/import/preview`, () =>
+        HttpResponse.json(r),
+      ),
+    );
+    renderApp('/uyeler/ice-aktar');
+    await uploadAndPreview(userEvent.setup());
+    expect(
+      await screen.findByRole('columnheader', { name: 'Ad Soyad' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Ali Veli')).toBeInTheDocument();
+    expect(
+      screen.getByText('Açılış bakiyesi mevcut üyede değiştirilmedi.'),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        'Aktif hesabı olan üyenin telefonu Excel ile değiştirilemez.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    [
+      429,
+      'import_busy',
+      'İçe aktarma meşgul',
+      'Başka bir içe aktarma sürüyor.',
+    ],
+    [
+      409,
+      'import_conflict',
+      'İçe aktarma çakışması',
+      'Veriler eşzamanlı değişti.',
+    ],
+  ])(
+    '%i %s: detail gösterilir ve "Tekrar dene" işlemi yineler',
+    async (status, code, title, detail) => {
+      signInWith([Permissions.MembersRecordsImport]);
+      let calls = 0;
+      server.use(
+        http.post(`${API}/api/members/import/preview`, () => {
+          calls++;
+          return calls === 1
+            ? HttpResponse.json({ title, status, code, detail }, { status })
+            : HttpResponse.json(report(0));
+        }),
+      );
+      renderApp('/uyeler/ice-aktar');
+      const user = userEvent.setup();
+      await uploadAndPreview(user);
+      expect(await screen.findByText(detail)).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Tekrar dene' }));
+      expect(
+        await screen.findByRole('button', { name: 'Uygula' }),
+      ).toBeInTheDocument();
+      expect(calls).toBe(2);
+    },
+  );
 });

@@ -70,4 +70,20 @@ describe('İzne göre menü ve sayfa erişimi', () => {
     expect(screen.getByText('Test Kullanıcı')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Çıkış/ })).toBeInTheDocument();
   });
+
+  it('Admin izin paketinde (içe aktarma izni yok) "Üye İçe Aktarma" menüde görünmez, sayfa 403 verir', async () => {
+    // Backend kataloğundaki Admin varsayılanı: İçe aktarma yalnızca Muhasebe'de
+    signInWith([
+      Permissions.MembersRecordsViewAll,
+      Permissions.MembersRecordsManage,
+      Permissions.UsersRolesManage,
+    ]);
+    server.use(statusOk());
+    renderApp('/');
+    const menu = await screen.findByRole('menu');
+    expect(
+      await within(menu).findByText('Roller ve İzinler'),
+    ).toBeInTheDocument();
+    expect(within(menu).queryByText('Üye İçe Aktarma')).not.toBeInTheDocument();
+  });
 });

@@ -19,7 +19,7 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { Dayjs } from 'dayjs';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   importMembers,
@@ -30,6 +30,7 @@ import type {
   MemberImportRowResult,
 } from '../../api/generated/model';
 import { ApiError } from '../../api/http';
+import { ErrorCodes } from '../login/authErrors';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024; // backend sınırıyla aynı (5 MB)
 const PERIOD_FORMAT = 'YYYY-MM'; // backend `openingBalancePeriod` biçimi
@@ -45,20 +46,31 @@ const statusLabel: Record<
 };
 
 // Dosya düzeyi hata (400: eksik başlık, okunamayan dosya, çok satır...) ya da bağlantı sorunu
-const describeError = (error: unknown): { title: string; detail?: string } => {
+type ImportError = { title: string; detail?: string; retryable?: boolean };
+
+// Dosya düzeyi hata (400) ve çakışma/meşgul (429/409) durumları code'a göre ayrılır;
+// meşgul/çakışmada kullanıcı "Tekrar dene" ile aynı işlemi yineleyebilir.
+const describeError = (error: unknown): ImportError => {
   if (error instanceof ApiError) {
     if (error.status === 403) return { title: 'Üye içe aktarma yetkiniz yok.' };
     if (error.status === 413)
       return { title: 'Dosya çok büyük (en fazla 5 MB).' };
+    const retryable =
+      error.code === ErrorCodes.ImportBusy ||
+      error.code === ErrorCodes.ImportConflict;
     const fieldErrors = Object.values(error.errors ?? {}).flat();
     return {
       title: error.title ?? 'Dosya işlenemedi.',
       detail:
         error.detail ??
         (fieldErrors.length ? fieldErrors.join(' ') : undefined),
+      retryable,
     };
   }
-  return { title: 'Sunucuya ulaşılamadı. Lütfen tekrar deneyin.' };
+  return {
+    title: 'Sunucuya ulaşılamadı. Lütfen tekrar deneyin.',
+    retryable: true,
+  };
 };
 
 export default function MemberImportPage() {
@@ -68,9 +80,9 @@ export default function MemberImportPage() {
   const [fileError, setFileError] = useState<string | null>(null);
   const [report, setReport] = useState<MemberImportReport | null>(null);
   const [result, setResult] = useState<MemberImportReport | null>(null);
-  const [error, setError] = useState<{ title: string; detail?: string } | null>(
-    null,
-  );
+  const [error, setError] = useState<ImportError | null>(null);
+  // "Tekrar dene" hangi işlemi yinelesin
+  const lastAction = useRef<'preview' | 'apply'>('preview');
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [rowFilter, setRowFilter] = useState<'all' | 'error' | 'warning'>(
@@ -97,6 +109,7 @@ export default function MemberImportPage() {
 
   const onPreview = async () => {
     if (!file || !periodValue) return;
+    lastAction.current = 'preview';
     setError(null);
     setBusy(true);
     try {
@@ -118,6 +131,7 @@ export default function MemberImportPage() {
   const onApply = async () => {
     if (!file || !periodValue) return;
     setConfirmOpen(false);
+    lastAction.current = 'apply';
     setError(null);
     setBusy(true);
     try {
@@ -170,6 +184,17 @@ export default function MemberImportPage() {
           style={{ marginBottom: 16 }}
           title={error.title}
           description={error.detail}
+          action={
+            error.retryable ? (
+              <Button
+                onClick={() =>
+                  lastAction.current === 'apply' ? onApply() : onPreview()
+                }
+              >
+                Tekrar dene
+              </Button>
+            ) : undefined
+          }
         />
       )}
 
@@ -327,6 +352,7 @@ function PreviewStep({
   const columns: ColumnsType<MemberImportRowResult> = [
     { title: 'Satır no', dataIndex: 'rowNumber', width: 90 },
     { title: 'Üye kodu', dataIndex: 'memberCode', width: 130 },
+    { title: 'Ad Soyad', dataIndex: 'fullName' },
     {
       title: 'Durum',
       dataIndex: 'status',

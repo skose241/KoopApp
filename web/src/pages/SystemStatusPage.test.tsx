@@ -68,4 +68,18 @@ describe('SystemStatusPage', () => {
       screen.getByRole('button', { name: /Tekrar dene/ }),
     ).toBeInTheDocument();
   });
+
+  it('Development dışında yalnızca durum ve bağlantı gelirse alanlar "—" gösterilir', async () => {
+    server.use(
+      http.get(API, () =>
+        HttpResponse.json({
+          status: 'ok',
+          database: { connected: true, error: null },
+        }),
+      ),
+    );
+    renderPage();
+    expect(await screen.findByText('Bağlı')).toBeInTheDocument();
+    expect(screen.getAllByText('—')).toHaveLength(3);
+  });
 });

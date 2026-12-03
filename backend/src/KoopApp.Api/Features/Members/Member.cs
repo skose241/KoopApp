@@ -13,17 +13,21 @@ public class Member : IAuditable
 
     // TC no burada DEĞİL, ApplicationUser üzerindedir (tek doğruluk kaynağı): personel de TC ile giriş yapar ve üye olmayabilir.
 
+    [AuditMasked]
     public string FullName { get; set; } = string.Empty;
 
     /// <summary>E.164: +905xxxxxxxxx. OTP bu numaraya gider.</summary>
+    [AuditMasked]
     public string PhoneNumber { get; set; } = string.Empty;
 
+    [AuditMasked]
     public string Neighborhood { get; set; } = string.Empty;
 
     /// <summary>Üyelik pasifleştirme (ApplicationUser.IsActive'den ayrı kayıt: üyelik durumu, hesap durumu değil).</summary>
     public bool IsActive { get; set; } = true;
 
-    public DateTime CreatedAtUtc { get; init; } = DateTime.UtcNow;
+    // Zaman kaynağı: oluşturan kod TimeProvider ile verir (testlerde sahte saat); varsayılan yalnızca güvenlik ağıdır.
+    public DateTime CreatedAtUtc { get; init; } = TimeProvider.System.GetUtcNow().UtcDateTime;
 
     public Guid UserId { get; set; }
 

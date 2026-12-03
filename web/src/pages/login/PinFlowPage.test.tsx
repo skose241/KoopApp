@@ -157,4 +157,60 @@ describe('İlk giriş (aktivasyon) akışı', () => {
     );
     expect(calls.start).toBe(0);
   });
+
+  it('otp_cooldown (429): geri sayım retryAfterSeconds ile başlar ve 2. adıma geçilmez', async () => {
+    server.use(
+      http.post(`${API}/api/auth/activation/start`, () =>
+        HttpResponse.json(
+          {
+            title: 'Çok sık istek',
+            status: 429,
+            code: 'otp_cooldown',
+            detail: 'Lütfen 30 saniye bekleyin.',
+            retryAfterSeconds: 30,
+          },
+          { status: 429 },
+        ),
+      ),
+    );
+    renderApp('/giris/ilk-giris');
+    const user = userEvent.setup();
+    await user.type(await screen.findByLabelText('TC kimlik numarası'), TC);
+    await user.type(screen.getByLabelText('Cep telefonu'), PHONE);
+    await user.click(screen.getByRole('button', { name: /SMS kodu gönder/ }));
+    expect(
+      await screen.findByText('Lütfen 30 saniye bekleyin.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Yeni PIN (tekrar)')).not.toBeInTheDocument();
+  });
+
+  it('zayıf PIN sunucuda reddedilirse (weak_password) detail gösterilir', async () => {
+    const calls = { start: 0, set: [] as unknown[] };
+    // msw: önce verilen işleyici kazanır; özel olan başa, genel olanlar sona
+    server.use(
+      http.post(`${API}/api/auth/password/set`, () =>
+        HttpResponse.json(
+          {
+            title: 'Şifre kabul edilmedi',
+            status: 400,
+            code: 'weak_password',
+            detail: 'Bu PIN kabul edilmedi.',
+          },
+          { status: 400 },
+        ),
+      ),
+      ...handlers(calls),
+    );
+    renderApp('/giris/ilk-giris');
+    const user = userEvent.setup();
+    await goToPinStep(user);
+    await typeOtp(user, '739518', 0);
+    await typeOtp(user, '739518', 1);
+    await user.click(
+      screen.getByRole('button', { name: /PIN'i kaydet ve giriş yap/ }),
+    );
+    expect(
+      await screen.findByText('Bu PIN kabul edilmedi.'),
+    ).toBeInTheDocument();
+  });
 });

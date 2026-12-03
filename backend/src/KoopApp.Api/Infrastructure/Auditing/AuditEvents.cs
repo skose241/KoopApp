@@ -20,12 +20,12 @@ public interface IAuditEvents
     void Record(DbContext db, string action, string entityType, string entityId, AuditCategory category, object? values, Guid? actorUserId = null);
 }
 
-public sealed class AuditEvents(ICurrentUser currentUser, IActingOnBehalfOf onBehalfOf) : IAuditEvents
+public sealed class AuditEvents(ICurrentUser currentUser, IActingOnBehalfOf onBehalfOf, TimeProvider time) : IAuditEvents
 {
     public void Record(DbContext db, string action, string entityType, string entityId, AuditCategory category, object? values, Guid? actorUserId = null)
         => db.Add(new AuditLog
         {
-            OccurredAtUtc = DateTime.UtcNow,
+            OccurredAtUtc = time.GetUtcNow().UtcDateTime,
             ActorUserId = actorUserId ?? currentUser.UserId,
             OnBehalfOfUserId = onBehalfOf.UserId,
             Action = action,

@@ -8,15 +8,17 @@ export const useSignOut = () => {
   const queryClient = useQueryClient();
   return useCallback(async () => {
     const refreshToken = getRefreshToken();
+    // ÖNCE yerel temizlik: oturum nesli artar, uçuştaki bir yenileme yanıtı gelse de yok sayılır
+    // (yoksa çıkıştan sonra setSession kullanıcıyı yeniden girişli gösterebilirdi).
+    clearSession('manual');
+    // Önceki kullanıcının verisi bir sonraki oturumda görünmesin
+    queryClient.clear();
     if (refreshToken) {
       try {
         await logout({ refreshToken });
       } catch {
-        // Ağ/sunucu hatasında bile yerel çıkış yapılır; refresh token zaten 30 gün sonra ölür
+        // Ağ/sunucu hatasında bile yerel çıkış yapıldı; refresh token zaten 30 gün sonra ölür
       }
     }
-    clearSession('manual');
-    // Önceki kullanıcının verisi bir sonraki oturumda görünmesin
-    queryClient.clear();
   }, [queryClient]);
 };

@@ -52,6 +52,10 @@ const storage = {
 };
 
 let accessToken: string | null = null;
+// Her oturum değişikliğinde (giriş, yenileme, çıkış) artar. Uçuştaki bir yenilemenin sonucu,
+// başlarken ve biterken nesil aynı değilse geçersizdir (bkz. http.ts doRefresh).
+let generation = 0;
+export const getSessionGeneration = () => generation;
 let snapshot: SessionSnapshot = initialSnapshot();
 const listeners = new Set<() => void>();
 
@@ -90,6 +94,7 @@ export const getAccessToken = () => accessToken;
 export const getRefreshToken = () => storage.get(REFRESH_TOKEN_KEY);
 
 export const setSession = (session: AuthSessionResponse) => {
+  generation++;
   accessToken = session.accessToken;
   storage.set(REFRESH_TOKEN_KEY, session.refreshToken);
   storage.set(USER_KEY, JSON.stringify(session.user));
@@ -97,6 +102,7 @@ export const setSession = (session: AuthSessionResponse) => {
 };
 
 export const clearSession = (reason: Exclude<SessionEndReason, null>) => {
+  generation++;
   accessToken = null;
   storage.remove(REFRESH_TOKEN_KEY);
   storage.remove(USER_KEY);
@@ -107,6 +113,7 @@ export const clearSession = (reason: Exclude<SessionEndReason, null>) => {
 export const markAnonymous = () => {
   // Oturum zaten kapatıldıysa (ör. süre doldu) nedeni ezme
   if (snapshot.status !== 'loading') return;
+  generation++;
   accessToken = null;
   emit({ status: 'anonymous', user: null, endReason: null });
 };

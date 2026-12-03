@@ -3,6 +3,7 @@
 import {
   clearSession,
   getAccessToken,
+  getSessionGeneration,
   getRefreshToken,
   setSession,
 } from '../auth/session';
@@ -35,6 +36,9 @@ const doRefresh = async (): Promise<void> => {
     throw new ApiError(401, undefined, { title: 'Oturum bulunamadı' });
   }
 
+  // Oturum nesli: yanıt gelene kadar çıkış/başka giriş olduysa sonuç YOK sayılır
+  const generation = getSessionGeneration();
+
   // customFetch DEĞİL ham fetch: customFetch'in 401 mantığına dönüp sonsuz döngü olmasın
   const response = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
     method: 'POST',
@@ -42,6 +46,11 @@ const doRefresh = async (): Promise<void> => {
     body: JSON.stringify({ refreshToken: token }),
   });
 
+  if (generation !== getSessionGeneration()) {
+    // Yenileme uçuştayken oturum kapatıldı (çıkış ya da süre dolması). Gelen yeni token'ları saklamak
+    // kullanıcıyı çıkış yaptıktan sonra yeniden "girişli" gösterirdi; bu yüzden atılır.
+    throw new ApiError(401, undefined, { title: 'Oturum kapatıldı' });
+  }
   if (response.ok) {
     setSession((await response.json()) as AuthSessionResponse);
     return;
@@ -119,6 +128,10 @@ export const customFetch = async <T>(
 export type ProblemDetails = {
   title?: string;
   detail?: string;
+  // Makine okunur hata kodu (ör. invalid_credentials, account_locked, otp_cooldown). İstemci davranışını
+  // durum koduna ya da metne değil BU koda göre seçer; metin (detail) yalnızca kullanıcıya gösterilir.
+  code?: string;
+  retryAfterSeconds?: number;
   errors?: Record<string, string[]>;
 };
 
@@ -127,6 +140,8 @@ export class ApiError extends Error {
   readonly body: unknown;
   readonly title?: string;
   readonly detail?: string;
+  readonly code?: string;
+  readonly retryAfterSeconds?: number;
   readonly errors?: Record<string, string[]>;
 
   constructor(status: number, body: unknown, problem?: ProblemDetails) {
@@ -136,6 +151,8 @@ export class ApiError extends Error {
     this.body = body;
     this.title = p.title;
     this.detail = p.detail;
+    this.code = p.code;
+    this.retryAfterSeconds = p.retryAfterSeconds;
     this.errors = p.errors;
   }
 }
@@ -146,6 +163,9 @@ const extractProblem = (body: unknown): ProblemDetails => {
   return {
     title: typeof b.title === 'string' ? b.title : undefined,
     detail: typeof b.detail === 'string' ? b.detail : undefined,
+    code: typeof b.code === 'string' ? b.code : undefined,
+    retryAfterSeconds:
+      typeof b.retryAfterSeconds === 'number' ? b.retryAfterSeconds : undefined,
     errors:
       typeof b.errors === 'object' && b.errors !== null
         ? (b.errors as Record<string, string[]>)

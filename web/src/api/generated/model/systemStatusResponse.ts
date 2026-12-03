@@ -7,8 +7,12 @@
 import type { DatabaseStatus } from './databaseStatus';
 
 export interface SystemStatusResponse {
-  apiVersion: string;
-  environment: string;
-  serverTimeUtc: string;
+  status: string;
   database: DatabaseStatus;
+  /** @nullable */
+  apiVersion: string | null;
+  /** @nullable */
+  environment: string | null;
+  /** @nullable */
+  serverTimeUtc: string | null;
 }

@@ -130,37 +130,38 @@ public class OtpChallengeTests
     }
 
     [Fact]
-    public void CorrectCode_Verifies_ThenCannotBeReused()
+    public void Check_IsPure_AndDistinguishesOutcomes()
     {
         var h = Hasher();
         var c = Create(h, "482916");
 
-        Assert.Equal(OtpVerificationOutcome.Verified, c.Verify("482916", Now.AddMinutes(1), h));
-        Assert.Equal(OtpVerificationOutcome.AlreadyUsed, c.Verify("482916", Now.AddMinutes(2), h));
+        Assert.Equal(OtpVerificationOutcome.Verified, c.Check("482916", Now.AddMinutes(1), h));
+        Assert.Equal(OtpVerificationOutcome.WrongCode, c.Check("000000", Now.AddMinutes(1), h));
+        // Saf: çağrılar durumu değiştirmez (sayaç/tüketim veritabanında atomik tutulur).
+        Assert.Equal(0, c.FailedAttempts);
+        Assert.Null(c.ConsumedAtUtc);
+    }
+
+    [Fact]
+    public void ConsumedCode_IsRejected_AsUsedOrExhausted()
+    {
+        var h = Hasher();
+        var used = Create(h, "482916");
+        used.ConsumedAtUtc = Now;
+        Assert.Equal(OtpVerificationOutcome.AlreadyUsed, used.Check("482916", Now.AddMinutes(1), h));
+
+        var exhausted = Create(h, "482916");
+        exhausted.ConsumedAtUtc = Now;
+        exhausted.FailedAttempts = AuthPolicy.MaxOtpAttempts;
+        Assert.Equal(OtpVerificationOutcome.AttemptsExhausted, exhausted.Check("482916", Now.AddMinutes(1), h)); // doğru kod bile geçmez
     }
 
     [Fact]
     public void Expires_AtFiveMinutes()
     {
         var h = Hasher();
-        Assert.Equal(OtpVerificationOutcome.Verified, Create(h, "482916").Verify("482916", Now.AddMinutes(5).AddTicks(-1), h));
-        Assert.Equal(OtpVerificationOutcome.Expired, Create(h, "482916").Verify("482916", Now.AddMinutes(5), h));
-    }
-
-    [Fact]
-    public void FiveWrongAttempts_Exhaust_AndCorrectCodeIsThenRejected()
-    {
-        var h = Hasher();
-        var c = Create(h, "482916");
-
-        for (var i = 1; i <= 4; i++)
-        {
-            Assert.Equal(OtpVerificationOutcome.WrongCode, c.Verify("000000", Now, h));
-        }
-
-        Assert.Equal(OtpVerificationOutcome.AttemptsExhausted, c.Verify("000000", Now, h));
-        Assert.Equal(OtpVerificationOutcome.AttemptsExhausted, c.Verify("482916", Now, h));
-        Assert.Equal(5, c.FailedAttempts);
+        Assert.Equal(OtpVerificationOutcome.Verified, Create(h, "482916").Check("482916", Now.AddMinutes(5).AddTicks(-1), h));
+        Assert.Equal(OtpVerificationOutcome.Expired, Create(h, "482916").Check("482916", Now.AddMinutes(5), h));
     }
 
     [Fact]
@@ -169,7 +170,7 @@ public class OtpChallengeTests
         var h = Hasher();
         var c = Create(h, "482916");
         var noUser = new OtpChallenge { Id = c.Id, UserId = null, CodeHash = c.CodeHash, ExpiresAtUtc = Now.AddMinutes(5) };
-        Assert.Equal(OtpVerificationOutcome.NoUser, noUser.Verify("482916", Now, h));
+        Assert.Equal(OtpVerificationOutcome.NoUser, noUser.Check("482916", Now, h));
     }
 
     [Fact]

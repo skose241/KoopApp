@@ -29,7 +29,7 @@ internal sealed class LogoutHandler(KoopAppDbContext db, IAuditEvents audit, Tim
         var now = time.GetUtcNow().UtcDateTime;
         await db.RefreshTokens.Where(t => t.FamilyId == token.FamilyId && t.RevokedAtUtc == null)
             .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAtUtc, now), cancellationToken);
-        audit.Record(db, AuditActions.Logout, "User", token.UserId.ToString(), AuditCategory.Technical, null, token.UserId);
+        audit.Record(db, AuditActions.Logout, AuditEntityTypes.User, token.UserId.ToString(), AuditCategory.Technical, null, token.UserId);
         await db.SaveChangesAsync(cancellationToken);
         return true;
     }

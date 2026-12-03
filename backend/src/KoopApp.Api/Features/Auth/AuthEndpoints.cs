@@ -1,4 +1,5 @@
 using KoopApp.Api.Common.Cqrs;
+using KoopApp.Api.Common.Errors;
 
 namespace KoopApp.Api.Features.Auth;
 
@@ -84,9 +85,12 @@ public static class AuthEndpoints
         OtpPurpose purpose, StartOtpRequest r, ICommandHandler<StartOtpCommand, AuthResult<bool>> handler, CancellationToken ct)
     {
         var result = await handler.HandleAsync(new StartOtpCommand(purpose, r.NationalId, r.PhoneNumber), ct);
-        return result.Failure == AuthFailure.RateLimited
-            ? RateLimited(result.RetryAfter)
-            : Results.Accepted(value: new OtpRequestAccepted(AcceptedMessage));
+        return result.Failure switch
+        {
+            AuthFailure.OtpCooldown => RateLimited(result.RetryAfter, ApiErrorCodes.OtpCooldown, "Yeni kod için lütfen biraz bekleyin."),
+            AuthFailure.RateLimited => RateLimited(result.RetryAfter, ApiErrorCodes.RateLimited, "Çok fazla kod istediniz. Lütfen biraz bekleyip tekrar deneyin."),
+            _ => Results.Accepted(value: new OtpRequestAccepted(AcceptedMessage)),
+        };
     }
 
     private static async Task<IResult> VerifyAsync(
@@ -95,42 +99,30 @@ public static class AuthEndpoints
         var result = await handler.HandleAsync(new VerifyOtpCommand(purpose, r.NationalId, r.PhoneNumber, r.Code), ct);
         return result.Succeeded
             ? Results.Ok(result.Value)
-            : Problem(StatusCodes.Status400BadRequest, "Doğrulama kodu hatalı ya da süresi dolmuş.");
+            : InvalidCode();
     }
+
+    private static IResult InvalidCode() => ApiProblem.Result(StatusCodes.Status400BadRequest, "Doğrulama başarısız",
+        "Doğrulama kodu hatalı ya da süresi dolmuş. Yeni bir kod isteyebilirsiniz.", ApiErrorCodes.InvalidCode);
 
     private static IResult ToSession(AuthResult<AuthSessionResponse> result) => result.Failure switch
     {
         AuthFailure.None => Results.Ok(result.Value),
-        AuthFailure.InvalidCode => Problem(StatusCodes.Status400BadRequest, "Doğrulama kodu ya da jeton hatalı ya da süresi dolmuş."),
-        AuthFailure.PasswordRejected => Problem(StatusCodes.Status400BadRequest, string.Join(" ", result.Errors ?? [])),
-        AuthFailure.LockedOut => Problem(StatusCodes.Status429TooManyRequests, "Çok fazla hatalı şifre girildi. 15 dakika sonra tekrar deneyin."),
-        AuthFailure.PinResetRequired => Problem(StatusCodes.Status403Forbidden,
-            "Şifreniz güvenlik nedeniyle geçersiz kılındı. 'Şifremi unuttum' ile SMS kodu alarak yeni şifre belirleyin."),
-        // Neden tek mesaj: TC yok / şifre yanlış / hesap pasif / aktive edilmemiş ayırt edilmez (kullanıcı numaralandırma).
-        _ => Problem(StatusCodes.Status401Unauthorized, "TC kimlik no ya da şifre hatalı."),
+        AuthFailure.InvalidCode => InvalidCode(),
+        AuthFailure.PasswordRejected => ApiProblem.Result(StatusCodes.Status400BadRequest, "Şifre kabul edilmedi",
+            string.Join(" ", result.Errors ?? []), ApiErrorCodes.WeakPassword),
+        // Kilit mesajı var olan ve olmayan TC için BİREBİR aynıdır (numaralandırma yok).
+        AuthFailure.LockedOut => ApiProblem.Result(StatusCodes.Status429TooManyRequests, "Hesap kilitli",
+            "Çok fazla hatalı deneme yapıldı. 15 dakika sonra tekrar deneyin ya da 'PIN'imi unuttum'u kullanın.", ApiErrorCodes.AccountLocked, 15 * 60),
+        // Neden tek mesaj: TC yok / PIN yanlış / hesap pasif / aktive edilmemiş / PIN'i geçersiz ayırt edilmez (kullanıcı numaralandırma).
+        _ => ApiProblem.Result(StatusCodes.Status401Unauthorized, "Giriş başarısız",
+            "TC kimlik no ya da PIN hatalı. PIN'inizi hatırlamıyorsanız ya da hesabınız kilitlendiyse 'PIN'imi unuttum'u kullanın.",
+            ApiErrorCodes.InvalidCredentials),
     };
 
-    private static IResult RateLimited(TimeSpan? retryAfter)
+    private static IResult RateLimited(TimeSpan? retryAfter, string code, string detail)
     {
         var seconds = (int)Math.Ceiling((retryAfter ?? TimeSpan.FromSeconds(60)).TotalSeconds);
-        return Results.Problem(
-            statusCode: StatusCodes.Status429TooManyRequests,
-            title: "Çok sık istek",
-            detail: "Çok sık kod istediniz. Lütfen biraz bekleyip tekrar deneyin.",
-            extensions: new Dictionary<string, object?> { ["retryAfterSeconds"] = seconds },
-            instance: null).WithRetryAfter(seconds);
-    }
-
-    private static IResult Problem(int status, string detail) => Results.Problem(statusCode: status, title: detail);
-
-    private static IResult WithRetryAfter(this IResult inner, int seconds) => new RetryAfterResult(inner, seconds);
-
-    private sealed class RetryAfterResult(IResult inner, int seconds) : IResult
-    {
-        public Task ExecuteAsync(HttpContext httpContext)
-        {
-            httpContext.Response.Headers.RetryAfter = seconds.ToString(global::System.Globalization.CultureInfo.InvariantCulture);
-            return inner.ExecuteAsync(httpContext);
-        }
+        return ApiProblem.Result(StatusCodes.Status429TooManyRequests, "Çok sık istek", detail, code, seconds);
     }
 }

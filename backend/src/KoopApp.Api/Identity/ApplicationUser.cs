@@ -31,6 +31,7 @@ public class ApplicationUser : IdentityUser<Guid>, IAuditable
     [AuditIgnore]
     public string? NationalIdHash { get; set; }
 
+    [AuditMasked]
     public string FullName { get; set; } = string.Empty;
 
     /// <summary>Pasif kullanıcı giriş yapamaz ve hiçbir izne sahip sayılmaz.</summary>
@@ -47,7 +48,7 @@ public class ApplicationUser : IdentityUser<Guid>, IAuditable
     /// <summary>Başarılı girişten beri art arda kaç kez kilitlendi. Başarılı girişte/PIN belirlemede sıfırlanır.</summary>
     public int ConsecutiveLockoutCount { get; set; }
 
-    public DateTime CreatedAtUtc { get; set; } = DateTime.UtcNow;
+    public DateTime CreatedAtUtc { get; set; } = TimeProvider.System.GetUtcNow().UtcDateTime;
 
     // Salt okunur: EF bunu sütun yapmaz.
     public AuditCategory AuditCategory => AuditCategory.Technical;

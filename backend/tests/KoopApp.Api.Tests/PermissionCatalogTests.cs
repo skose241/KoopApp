@@ -118,7 +118,7 @@ public partial class PermissionCatalogTests
             Permissions.ShopTransactionsViewAll, Permissions.WarehouseStockView, Permissions.SettlementsStatementsViewAll,
             Permissions.SettlementsMonthsApprove, Permissions.ReportsExportsCreate, Permissions.AuditViewAll] },
         { Roles.Admin, [
-            Permissions.MembersRecordsViewAll, Permissions.MembersRecordsManage, Permissions.MembersRecordsImport,
+            Permissions.MembersRecordsViewAll, Permissions.MembersRecordsManage,
             Permissions.MembersRecordsDeactivate, Permissions.UsersRolesManage, Permissions.PricesCurrentView,
             Permissions.WarehouseStockView, Permissions.AuditViewTechnical, Permissions.NotificationsSmsManage,
             Permissions.SystemSettingsManage] },

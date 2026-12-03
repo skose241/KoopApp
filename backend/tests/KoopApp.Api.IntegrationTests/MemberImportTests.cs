@@ -199,7 +199,8 @@ public class MemberImportTests(DatabaseFixture fixture)
         Assert.Equal(1, changed.Summary.Update);
         var row = changed.Rows.Single();
         Assert.Equal("Update", row.Status);
-        Assert.Contains(row.Warnings, w => w.Contains("Açılış bakiyesi değiştirilmedi"));
+        Assert.Contains(row.Warnings, w => w.Contains("açılış bakiyesi içe aktarmayla değiştirilmez"));
+        Assert.DoesNotContain(row.Warnings, w => w.Any(char.IsAsciiDigit)); // tutar yazılmaz
 
         await using var scope = fixture.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<KoopAppDbContext>();

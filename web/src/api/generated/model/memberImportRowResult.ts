@@ -10,6 +10,8 @@ export interface MemberImportRowResult {
   rowNumber: number;
   /** @nullable */
   memberCode: string | null;
+  /** @nullable */
+  fullName: string | null;
   status: MemberImportRowStatus;
   errors: string[];
   warnings: string[];

@@ -35,6 +35,7 @@ Rol/izin seed'i (idempotent) her açılışta çalışır.
 * Durum kontrolü: `GET http://localhost:5080/api/system/status`
 * Development'ta OpenAPI: `/openapi/v1.json`, arayüz: `/scalar/v1`
 * Host portu 5433'tür (makinede 5432 başka bir PostgreSQL tarafından kullanılıyordu); değiştirmek için `docker/.env` içindeki `POSTGRES_HOST_PORT` ve `appsettings.Development.json` içindeki bağlantı dizesini birlikte güncelleyin.
+  Veritabanı portu yalnızca `127.0.0.1`e bağlanır (`docker/docker-compose.yml`); ağdaki diğer makineler erişemez. Değişikliğin etkili olması için `docker compose up -d` ile konteyner yeniden oluşturulmalıdır.
 
 ## OpenAPI dosyası
 
@@ -189,11 +190,19 @@ Handler içinde kontrol gerekirse (ör. "kendi kaydı mı yoksa tümü mü"): `I
   Hesap TC'si de kullanıcı kaydına yazılır. İçe aktarılan TC, üye olmayan bir kullanıcıya (personel) aitse satır hata olur.
 * Sınırlar: yalnızca `.xlsx`, en fazla 5 MB, en fazla 5.000 satır. Dosya düzeyindeki sorunlar (okunamayan dosya, eksik başlık, çok satır) `400`.
 * **Senkron çalışır** (üye listesi küçüktür). Hangfire, büyük geçmiş veri aktarımı (süt kayıtları vb.) için sonraya bırakıldı.
-* Audit: üyeler/kullanıcılar/açılış bakiyeleri normal audit kaydı alır (kim yaptı dahil; açılış bakiyesi **Financial**); ayrıca özet
+* Audit: **kişisel alanlar (ad, telefon, mahalle, kullanıcı adı, e-posta) için değer yazılmaz**, yalnızca işaret (`<değişti>` / `<kişisel veri>`; `[AuditMasked]`) — KVKK silme/anonimleştirme
+  talepleri silinemez audit kaydına takılmasın. Mali alanlar tam yazılır. Üyeler/kullanıcılar/açılış bakiyeleri normal audit kaydı alır (kim yaptı dahil; açılış bakiyesi **Financial**); ayrıca özet
   için özel olay `MembersImported` (yalnızca sayılar) yazılır. Özel olay yazmak için `IAuditEvents.Record(...)` kullanılır.
 * **Geliştirme bayrağı** `MemberImport:ValidateNationalIdChecksum`: `appsettings.json`'da `true`; `appsettings.Development.json`'da `false`,
   çünkü örnek veri algoritmaya uymayan sahte TC içerir. `false` iken kontrol hanesi hatası **uyarı** olur ve satır alınır; 11 hane/rakam
   hataları her zaman hatadır. **Production'da `false` ise uygulama açılmaz.**
+
+* **Hesap ele geçirmeye karşı:** `Active` ya da `PasswordResetRequired` hesabı olan üyenin telefonu Excel ile değiştirilirse satır **hata** olur
+  ("Aktif hesabı olan üyenin telefonu Excel ile değiştirilemez."). `PendingActivation` hesaplarda düzeltme serbesttir (ilk yüklemedeki yanlış numaralar düzeltilebilsin; henüz kimse OTP almadı).
+  Açılış bakiyesi uyarısı tutar içermez. İzin `Members.Records.Import` yalnızca **Muhasebe**'dedir (Admin'de yok: mali veriye dolaylı yol).
+* **Zararlı dosya koruması:** ClosedXML'den önce zip yapısı denetlenir (en çok 100 girdi, açılmış toplam 50 MB, sayfa `dimension` bildirimi 5.030 satırı aşarsa açmadan 400).
+  İçe aktarma/önizleme uygulama genelinde en çok **2 eşzamanlı** işlem; doluysa `429 import_busy`. Eşzamanlı içe aktarmanın benzersiz indeks çakışması `409 import_conflict` olur.
+* Rapor satırlarında `fullName` vardır (önizleme tablosu için); TC ve telefon yoktur.
 
 ### Üye uç noktaları
 
@@ -245,32 +254,50 @@ Production'da aynı ilk admin için `Bootstrap__Admin__NationalId`, `__PhoneNumb
 ### Güvenlik kuralları
 
 * **Kullanıcı numaralandırma yok:** başlatma uçları TC/telefon eşleşsin eşleşmesin `202` ve aynı gövdeyi döner; hız sınırları eşleşmeyen isteklerde de aynı işler
-  (eşleşmeyen istekler de `OtpChallenges`'a özet olarak yazılır, SMS gitmez). Giriş hatası tek mesajdır (TC yok / PIN yanlış / hesap pasif / aktive edilmemiş ayırt edilmez).
-  Bilinçli istisna: kilitli hesap `429`, PIN'i geçersizleşmiş hesap `403` döner (kullanıcıya ne yapacağını söylemek için); bu, yalnızca o hesaba yönelik yanlış deneme yapan kişiye hesabın varlığını gösterir.
-* **OTP:** 6 hane, kriptografik rastgele, 5 dk geçerli, veritabanında **HMAC özeti** (kod saklanmaz), 5 yanlış denemeden sonra geçersiz, tek kullanım,
-  yeniden gönderme için 60 sn bekleme, TC başına ve telefon başına saatte en fazla 5 SMS (aşılırsa `429` + `Retry-After`).
+  (eşleşmeyen istekler de `OtpChallenges`'a özet olarak yazılır, SMS gitmez). **Giriş:** kayıtsız TC, yanlış PIN, pasif hesap, aktive edilmemiş hesap ve PIN'i
+  geçersizleşmiş hesap **birebir aynı `401`**'i alır. Hatalı deneme sayacı ve kilit TC özetine bağlı `LoginThrottles` tablosundadır (hesap var olsun olmasın aynı
+  sayaç): 5. hatalı denemede **hem var olan hem olmayan TC** aynı `429 account_locked` yanıtını alır. Kilit (15 dk) süresince doğru PIN bile denenmez.
+* **OTP:** 6 hane, kriptografik rastgele, 5 dk geçerli, veritabanında **HMAC özeti** (kod saklanmaz), 5 yanlış denemeden sonra geçersiz, tek kullanım.
+  Yeniden gönderme için 60 sn bekleme ve saatte en fazla 5 istek **(TC, telefon) çifti başına** sayılır (TC başına değil: aksi halde kurbanın TC'sini bilen biri
+  yanlış telefonlarla istek yağdırıp kurbanın OTP hakkını bitirebilirdi); ayrıca telefon başına saatte 5 ve IP başına sınır vardır (`429` + `Retry-After`).
+  Yanlış deneme sayacı, kodun tüketilmesi ve şifre belirleme jetonunun kullanılması tek SQL ile **atomiktir** (paralel isteklerde sayaç kaybı/500 yok).
 * **Şifre (PIN):** tam 6 rakam. Reddedilenler: tüm haneleri aynı (`111111`), ardışık artan/azalan (`123456`, `654321`, `012345`), tekrar desenleri (`121212`, `123123`, `112233`),
   doğum yılı biçimi (ilk 4 hane 1900-2099), TC'nin ya da telefonun herhangi 6 ardışık hanesi. 6 haneli PIN'in uzayı küçüktür; güvenlik **deneme sınırlarına** dayanır:
-* **Kilitleme:** 5 yanlış PIN -> 15 dk kilit (Identity lockout). **3 ardışık kilitlemeden sonra** PIN geçersiz sayılır (hesap `PasswordResetRequired`, hash silinir, refresh token'lar iptal);
+* **Kilitleme:** 5 yanlış PIN -> 15 dk kilit (`LoginThrottles`, tek atomik UPSERT; Identity'nin kendi lockout alanları kullanılmaz). **3 ardışık kilitlemeden sonra** PIN geçersiz sayılır (hesap `PasswordResetRequired`, hash silinir, refresh token'lar iptal);
   kişi yalnızca "şifremi unuttum" (OTP) ile yeni PIN belirleyerek girebilir. Başarılı girişte ardışık kilit sayacı sıfırlanır. Denetim kaydı: `AccountLocked`, `PinInvalidated`.
 * **Hız sınırı:** `/api/auth/*` için IP başına `RateLimiting:Auth:PermitLimit` / `WindowSeconds` (varsayılan 20 istek/60 sn). Ters vekil (Caddy) arkasında gerçek IP için
   `ForwardedHeaders` yapılandırması gerekir (Faz 7); aksi halde tüm istekler vekilin IP'sinden gelmiş görünür.
 * **Pasif kullanıcı** (`IsActive=false`) giriş yapamaz, refresh edemez; elindeki access token'ın izinleri de anında boşalır (izinler DB'den çözülür). Token en fazla 15 dk daha
   `GET /api/me/permissions` gibi yalnızca-kimlik uçlarını açabilir.
 * **JWT:** access token 15 dk, yalnızca `sub` + `jti` taşır; **izinler token'a gömülmez** (izin/rol/pasifleştirme değişikliği hemen etkili olsun). HMAC-SHA256, algoritma kısıtlı.
-* **Refresh token:** 30 gün, 256 bit rastgele, veritabanında SHA-256 özeti, **her kullanımda yenilenir**. Kullanılmış/iptal edilmiş bir token tekrar gelirse o oturum ailesinin
+* **Refresh token:** 30 gün, 256 bit rastgele, veritabanında SHA-256 özeti, **her kullanımda yenilenir**; oturum ailesinin **mutlak ömrü 90 gün** (`Jwt:RefreshFamilyMaxDays`),
+  sürekli yenilense bile sonunda yeniden giriş gerekir. Kullanılmış/iptal edilmiş bir token tekrar gelirse o oturum ailesinin
   **tamamı iptal edilir** (`RefreshTokenReuseDetected`). Token yanıt gövdesindedir (cookie değil). **Web için saklama kararı (bellek / cookie vb.) web işinde verilecek.**
   Dikkat: mobilde yanıtın ağda kaybolup aynı refresh token'ın tekrar gönderilmesi aile iptaline yol açar (kullanıcı yeniden giriş yapar); gerekirse kısa bir "ikinci kullanım toleransı" eklenebilir.
 * **Loglama/audit:** TC, OTP, PIN, token hiçbir loga/audit'e yazılmaz. **Tek istisna** geliştirme SMS göndericisidir (kodu konsola yazar; yalnızca Development/Testing).
 * **Audit olayları (Technical):** `ActivationCompleted`, `LoginSucceeded`, `LoginFailed`, `AccountLocked`, `PinInvalidated`, `PasswordReset`, `RefreshTokenReuseDetected`, `Logout`.
 * **SMS:** `ISmsSender` soyutlaması. Şimdilik yalnızca `DevelopmentConsoleSmsSender` (Development/Testing). Başka ortamda kayıtlı sender yoksa uygulama **açılmaz**; gerçek sağlayıcı Faz 5.
   SMS gönderme hatası istemciye yansıtılmaz (aksi halde hesabın varlığı sızar). Gerçek sağlayıcıda gönderim arka plana (Hangfire) alınmalı ki yanıt süresi eşleşen/eşleşmeyen için benzer kalsın.
-* Süresi geçen/kullanılmış `OtpChallenges` ve `RefreshTokens` satırlarının temizliği (Hangfire periyodik iş) henüz yok; tablolar yavaş büyür.
+* **Hata gövdesi (ProblemDetails):** `title` kısa sabit metin, kullanıcıya gösterilecek açıklama `detail`'de, makine okunur `code` uzantısı:
+  `invalid_credentials`, `account_locked`, `otp_cooldown`, `rate_limited`, `invalid_code`, `weak_password`, `import_busy`, `import_conflict`, `validation_error`, `bad_request`.
+* Süresi geçen/kullanılmış `OtpChallenges`, `LoginThrottles` ve `RefreshTokens` satırlarının temizliği (Hangfire periyodik iş) henüz yok; tablolar yavaş büyür.
+
+### Bilinen ve kabul edilen riskler
+
+* **Hesap kilitleme saldırısı:** bilinen bir TC'ye art arda yanlış PIN göndererek hesabı 15 dk kilitlemek (ve 3 kez tekrarlayarak PIN'ini geçersiz kılmak) mümkündür.
+  CLAUDE.md kuralı gereği kabul edilen takas (PIN'in güvenliği deneme sınırına dayanır). Kurtarma yolu açıktır: OTP bekleme/saatlik sınırı artık (TC, telefon)
+  çiftine bağlı olduğundan saldırgan kurbanın "PIN'imi unuttum" hakkını tüketemez; kurban kendi telefonuyla PIN'ini sıfırlayabilir.
+* Telefon başına saatlik OTP sınırı (5): kurbanın telefon numarasını bilen biri aynı telefonla farklı TC'ler deneyerek o telefonun saatlik hakkını doldurabilir (en çok 1 saatlik gecikme).
+* **PIN sıfırlamadan sonra eski access token 15 dk geçerli kalır** (JWT durumsuzdur). Refresh token'lar anında iptal edilir; pasif kullanıcının izinleri ise anında boşalır.
+* Ters vekil (Caddy) arkasında gerçek istemci IP'si için `ForwardedHeaders` yapılandırması gerekir (Faz 7); aksi halde IP başına hız sınırı vekilin IP'sine uygulanır.
+* Production CORS politikası, HSTS ve güvenlik başlıkları henüz yapılandırılmadı (Faz 7).
+* **Rol yönetimi uç noktaları yazılırken (sonraki PR):** sunucu, Admin rolüne `IsFinancial` bir izin eklenmesini **reddetmelidir** (docs/roller-ve-izinler.md ilke 8). Şu an yalnızca katalog/varsayılan roller ve test bunu korur.
 
 ### Yapılandırma (production'da zorunlu olanlar)
 
 | Anahtar | Zorunlu | Not |
 | --- | --- | --- |
+| `DataProtection__CertificatePath` + `DataProtection__CertificatePassword` | **evet** (Development/Testing dışında) | Anahtar halkasını şifreleyen `.pfx`; yoksa/dosya yoksa uygulama açılmaz. Parola yalnızca ortam değişkeniyle. Sertifika sonradan eklenirse eski şifresiz anahtarlar okunur kalır, yeni anahtarlar şifreli yazılır; eski anahtarı iptal edip TC'leri yeniden şifrelemek Faz 7 işidir |
 | `Jwt__SigningKey` | **evet** (>= 32 karakter) | Boş/kısaysa uygulama açılmaz. Değişirse tüm access token'lar geçersiz olur (refresh token'lar etkilenmez) |
 | `NationalId__HashKey` | **evet** (>= 32 karakter) | TC arama özeti + OTP/telefon özetleri için de kullanılır; değişirse OTP bekleyenler ve TC aramaları bozulur |
 | ISmsSender kaydı | **evet** | Gerçek sağlayıcı yazılana dek production açılmaz (Faz 5) |
