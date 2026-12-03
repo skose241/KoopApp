@@ -67,7 +67,9 @@ En yeni oturum en üstte yer alır.
   - Fiyat: her kayıt kendi tarihindeki geçerli fiyatla hesaplanır.
   - Çalışanlar tek "Çalışan" rolünde (görev ayrımı izinlere yansımaz).
   - Market ürün açıklaması: bir sonraki ay temizlenir, tutar kalır (Excel'deki nota göre — önceki açık soru kapandı).
-- **Devam eden:** backend-agent izin/rol altyapısı + audit işini yapıyor (dal `faz-1-roller`).
+- **İzin/rol altyapısı + audit tamamlandı** (commit `9d139c1`, taslak PR #2, CI yeşil): 6 rol, 38 izin (belgeyle birebir, testle korunuyor), `.RequirePermission(...)`, audit eski/yeni değer + "kimin adına", audit tablosu DB trigger'ı ile değiştirilemez. 49 test (18'i gerçek PostgreSQL ile). Entegrasyon testleri için `KOOPAPP_TEST_DB` ortam değişkeni gerekir (bkz. `backend/README.md`).
+  - Not: seed, var olan rolün izinlerini güncellemez → katalog değişince geliştirme DB'si sıfırlanmalı (yapıldı).
+  - Ertelenen ayrıntılar: audit görüntüleme ekranı yazılırken "Audit.View.All teknik kayıtları da kapsar" kuralı sorguda uygulanacak; alışveriş/borç görüntüleme izinleri Faz 3'te gerekirse ayrılacak; nakit borcun onay→ödeme durum geçişleri Faz 3'te.
 - Faz 1 kodlama sırası: izin/rol altyapısı + audit → üye varlığı + Excel içe aktarma → giriş (TC + telefon + OTP, JWT) → web'de giriş ekranı ve kullanıcı/rol yönetimi.
 - Veritabanı şemasının (varlıklar: Süt kaydı, Yem/Gübre/İlaç siparişi, Su rezervasyonu, Makine talebi, Alışveriş/Borç, Depo stoğu, Sözleşme/Fiyat geçmişi, Dönem tanımları) ilgili fazlarda tasarlanması.
 - Su için ertelenen sorular (acil değil, su rezervasyonu kodlanırken kodun o anki durumuna göre karar verilecek): Çiftçi başvururken tercih ettiği gün/saat aralığını belirtebilecek mi? Havuz takvimi kayınca etkilenen çiftçilere otomatik SMS gidecek mi?
