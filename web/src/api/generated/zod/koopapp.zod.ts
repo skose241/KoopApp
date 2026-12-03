@@ -6,13 +6,298 @@
  */
 import * as zod from 'zod';
 
+/**
+ * @summary İlk giriş: TC + telefon ile SMS kodu iste.
+ */
+export const StartActivationBody = zod.object({
+  nationalId: zod.string(),
+  phoneNumber: zod.string(),
+});
+
+export const StartActivationResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary SMS kodunu doğrula; şifre belirleme jetonu al.
+ */
+export const VerifyActivationBody = zod.object({
+  nationalId: zod.string(),
+  phoneNumber: zod.string(),
+  code: zod.string(),
+});
+
+export const VerifyActivationResponse = zod.object({
+  passwordSetupToken: zod.string(),
+  expiresAtUtc: zod.iso.datetime({ offset: true }),
+});
+
+/**
+ * @summary Şifremi unuttum: TC + telefon ile SMS kodu iste.
+ */
+export const StartPasswordResetBody = zod.object({
+  nationalId: zod.string(),
+  phoneNumber: zod.string(),
+});
+
+export const StartPasswordResetResponse = zod.object({
+  message: zod.string(),
+});
+
+/**
+ * @summary SMS kodunu doğrula; şifre belirleme jetonu al.
+ */
+export const VerifyPasswordResetBody = zod.object({
+  nationalId: zod.string(),
+  phoneNumber: zod.string(),
+  code: zod.string(),
+});
+
+export const VerifyPasswordResetResponse = zod.object({
+  passwordSetupToken: zod.string(),
+  expiresAtUtc: zod.iso.datetime({ offset: true }),
+});
+
+/**
+ * @summary Şifre belirleme jetonu ile yeni 6 haneli şifreyi kaydet; oturum açılır.
+ */
+export const SetPasswordBody = zod.object({
+  passwordSetupToken: zod.string(),
+  newPassword: zod.string(),
+});
+
+export const SetPasswordResponse = zod.object({
+  tokenType: zod.string(),
+  accessToken: zod.string(),
+  accessTokenExpiresAtUtc: zod.iso.datetime({ offset: true }),
+  refreshToken: zod.string(),
+  refreshTokenExpiresAtUtc: zod.iso.datetime({ offset: true }),
+  user: zod.object({
+    id: zod.uuid(),
+    fullName: zod.string(),
+  }),
+});
+
+/**
+ * @summary TC + şifre ile giriş.
+ */
+export const LoginBody = zod.object({
+  nationalId: zod.string(),
+  password: zod.string(),
+});
+
+export const LoginResponse = zod.object({
+  tokenType: zod.string(),
+  accessToken: zod.string(),
+  accessTokenExpiresAtUtc: zod.iso.datetime({ offset: true }),
+  refreshToken: zod.string(),
+  refreshTokenExpiresAtUtc: zod.iso.datetime({ offset: true }),
+  user: zod.object({
+    id: zod.uuid(),
+    fullName: zod.string(),
+  }),
+});
+
+/**
+ * @summary Refresh token ile yeni access + refresh token al (eskisi geçersiz olur).
+ */
+export const RefreshTokenBody = zod.object({
+  refreshToken: zod.string(),
+});
+
+export const RefreshTokenResponse = zod.object({
+  tokenType: zod.string(),
+  accessToken: zod.string(),
+  accessTokenExpiresAtUtc: zod.iso.datetime({ offset: true }),
+  refreshToken: zod.string(),
+  refreshTokenExpiresAtUtc: zod.iso.datetime({ offset: true }),
+  user: zod.object({
+    id: zod.uuid(),
+    fullName: zod.string(),
+  }),
+});
+
+/**
+ * @summary Oturumu kapat (refresh token iptal).
+ */
+export const LogoutBody = zod.object({
+  refreshToken: zod.string(),
+});
+
+export const LogoutResponse = zod.void();
+
 export const GetSystemStatusResponse = zod.object({
-  apiVersion: zod.string(),
-  environment: zod.string(),
-  serverTimeUtc: zod.iso.datetime({ offset: true }),
+  status: zod.string(),
   database: zod.object({
     connected: zod.boolean(),
     provider: zod.string().nullable(),
     error: zod.string().nullable(),
   }),
+  apiVersion: zod.string().nullable(),
+  environment: zod.string().nullable(),
+  serverTimeUtc: zod.iso.datetime({ offset: true }).nullable(),
+});
+
+export const ListRolesResponseItem = zod.object({
+  id: zod.uuid(),
+  name: zod.string(),
+  displayName: zod.string(),
+  permissions: zod.array(zod.string()),
+});
+export const ListRolesResponse = zod.array(ListRolesResponseItem);
+
+export const ListPermissionsResponseItem = zod.object({
+  name: zod.string(),
+  description: zod.string(),
+  group: zod.string(),
+  isFinancial: zod.boolean(),
+});
+export const ListPermissionsResponse = zod.array(ListPermissionsResponseItem);
+
+export const GetMyPermissionsResponse = zod.object({
+  userId: zod.uuid(),
+  permissions: zod.array(zod.string()),
+});
+
+export const GetMyMemberResponse = zod.object({
+  id: zod.uuid(),
+  memberCode: zod.string(),
+  fullName: zod.string(),
+  nationalIdMasked: zod.string().nullable(),
+  phoneNumber: zod.string().nullable(),
+  neighborhood: zod.string().nullable(),
+  accountStatus: zod.union([
+    zod.null(),
+    zod.union([
+      zod.literal('PendingActivation'),
+      zod.literal('Active'),
+      zod.literal('PasswordResetRequired'),
+      zod.literal(null),
+    ]),
+  ]),
+  isActive: zod.boolean().nullable(),
+});
+
+export const listMembersQueryPageDefault = 1;
+export const listMembersQueryPageSizeDefault = 20;
+
+export const ListMembersQueryParams = zod.object({
+  search: zod.string().optional(),
+  page: zod.int().default(listMembersQueryPageDefault),
+  pageSize: zod.int().default(listMembersQueryPageSizeDefault),
+});
+
+export const ListMembersResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.uuid(),
+      memberCode: zod.string(),
+      fullName: zod.string(),
+      nationalIdMasked: zod.string().nullable(),
+      phoneNumber: zod.string().nullable(),
+      neighborhood: zod.string().nullable(),
+      accountStatus: zod.union([
+        zod.null(),
+        zod.union([
+          zod.literal('PendingActivation'),
+          zod.literal('Active'),
+          zod.literal('PasswordResetRequired'),
+          zod.literal(null),
+        ]),
+      ]),
+      isActive: zod.boolean().nullable(),
+    }),
+  ),
+  page: zod.int(),
+  pageSize: zod.int(),
+  totalCount: zod.int(),
+});
+
+export const GetMemberParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const GetMemberResponse = zod.object({
+  id: zod.uuid(),
+  memberCode: zod.string(),
+  fullName: zod.string(),
+  nationalIdMasked: zod.string().nullable(),
+  phoneNumber: zod.string().nullable(),
+  neighborhood: zod.string().nullable(),
+  accountStatus: zod.union([
+    zod.null(),
+    zod.union([
+      zod.literal('PendingActivation'),
+      zod.literal('Active'),
+      zod.literal('PasswordResetRequired'),
+      zod.literal(null),
+    ]),
+  ]),
+  isActive: zod.boolean().nullable(),
+});
+
+export const PreviewMemberImportBody = zod
+  .object({
+    file: zod.instanceof(Blob),
+  })
+  .and(
+    zod.object({
+      openingBalancePeriod: zod.string(),
+    }),
+  );
+
+export const PreviewMemberImportResponse = zod.object({
+  applied: zod.boolean(),
+  openingBalancePeriod: zod.string(),
+  summary: zod.object({
+    totalRows: zod.int(),
+    create: zod.int(),
+    update: zod.int(),
+    unchanged: zod.int(),
+    error: zod.int(),
+    warningCount: zod.int(),
+  }),
+  rows: zod.array(
+    zod.object({
+      rowNumber: zod.int(),
+      memberCode: zod.string().nullable(),
+      fullName: zod.string().nullable(),
+      status: zod.enum(['Create', 'Update', 'Unchanged', 'Error']),
+      errors: zod.array(zod.string()),
+      warnings: zod.array(zod.string()),
+    }),
+  ),
+});
+
+export const ImportMembersBody = zod
+  .object({
+    file: zod.instanceof(Blob),
+  })
+  .and(
+    zod.object({
+      openingBalancePeriod: zod.string(),
+    }),
+  );
+
+export const ImportMembersResponse = zod.object({
+  applied: zod.boolean(),
+  openingBalancePeriod: zod.string(),
+  summary: zod.object({
+    totalRows: zod.int(),
+    create: zod.int(),
+    update: zod.int(),
+    unchanged: zod.int(),
+    error: zod.int(),
+    warningCount: zod.int(),
+  }),
+  rows: zod.array(
+    zod.object({
+      rowNumber: zod.int(),
+      memberCode: zod.string().nullable(),
+      fullName: zod.string().nullable(),
+      status: zod.enum(['Create', 'Update', 'Unchanged', 'Error']),
+      errors: zod.array(zod.string()),
+      warnings: zod.array(zod.string()),
+    }),
+  ),
 });

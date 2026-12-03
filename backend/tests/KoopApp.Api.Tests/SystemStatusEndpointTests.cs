@@ -5,10 +5,12 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 
+using KoopApp.Api.TestSupport;
+
 namespace KoopApp.Api.Tests;
 
-public class SystemStatusEndpointTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public class SystemStatusEndpointTests(NoDatabaseFactory factory)
+    : IClassFixture<NoDatabaseFactory>
 {
     [Fact]
     public async Task GetStatus_ReturnsOk_EvenWhenDatabaseIsUnreachable()

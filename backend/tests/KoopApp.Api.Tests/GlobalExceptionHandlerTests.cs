@@ -7,10 +7,12 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
+using KoopApp.Api.TestSupport;
+
 namespace KoopApp.Api.Tests;
 
-public class GlobalExceptionHandlerTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public class GlobalExceptionHandlerTests(NoDatabaseFactory factory)
+    : IClassFixture<NoDatabaseFactory>
 {
     private const string SecretMessage = "gizli-ic-ayrinti-parola=123";
 
@@ -27,6 +29,8 @@ public class GlobalExceptionHandlerTests(WebApplicationFactory<Program> factory)
             next(app);
             app.Map("/test/validation", b => b.Run(_ => throw new ValidationException(
                 [new ValidationFailure("Name", "Ad boş olamaz.")])));
+            app.Map("/test/busy", b => b.Run(_ => throw new KoopApp.Api.Common.Errors.ImportBusyException()));
+            app.Map("/test/conflict", b => b.Run(_ => throw new KoopApp.Api.Common.Errors.ImportConflictException()));
             app.Map("/test/boom", b => b.Run(_ => throw new InvalidOperationException(SecretMessage)));
         };
     }
@@ -44,6 +48,24 @@ public class GlobalExceptionHandlerTests(WebApplicationFactory<Program> factory)
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var messages = json.RootElement.GetProperty("errors").GetProperty("Name");
         Assert.Equal("Ad boş olamaz.", messages[0].GetString());
+    }
+
+    [Fact]
+    public async Task ImportBusy_Returns429WithCodeAndRetryAfter_AndConflict_Returns409()
+    {
+        using var client = CreateClient();
+
+        var busy = await client.GetAsync("/test/busy");
+        Assert.Equal(HttpStatusCode.TooManyRequests, busy.StatusCode);
+        Assert.True(busy.Headers.Contains("Retry-After"));
+        using var busyJson = JsonDocument.Parse(await busy.Content.ReadAsStringAsync());
+        Assert.Equal("import_busy", busyJson.RootElement.GetProperty("code").GetString());
+        Assert.Contains("başka bir içe aktarma", busyJson.RootElement.GetProperty("detail").GetString());
+
+        var conflict = await client.GetAsync("/test/conflict");
+        Assert.Equal(HttpStatusCode.Conflict, conflict.StatusCode);
+        using var conflictJson = JsonDocument.Parse(await conflict.Content.ReadAsStringAsync());
+        Assert.Equal("import_conflict", conflictJson.RootElement.GetProperty("code").GetString());
     }
 
     [Fact]

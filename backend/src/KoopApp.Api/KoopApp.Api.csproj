@@ -18,11 +18,20 @@
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
     </PackageReference>
+    <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" />
     <PackageReference Include="Serilog.AspNetCore" />
     <PackageReference Include="Scrutor" />
     <PackageReference Include="FluentValidation" />
     <PackageReference Include="Scalar.AspNetCore" />
+    <PackageReference Include="ClosedXML" />
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Excel okuma/doğrulama sınıfları internal; birim testler doğrudan sınar. -->
+    <InternalsVisibleTo Include="KoopApp.Api.Tests" />
   </ItemGroup>
 
   <ItemGroup>

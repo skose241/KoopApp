@@ -25,7 +25,7 @@ Bu proje köydeki tarım kooperatifi için düşünülmüştür. Kooperatifin i�
 * Çiftçilerin isteğine göre her ay sözleşmeli olduğu yem firmasından yem satışı yapar. Dağıtım yapacak olan tırlardan yemi, köylüye kooperatif çalışanları dağıtır.
 * Tarımda kullanılması amacıyla gübre/ilaç satışı yapar.
 * Tarım için sulama sistemini de kooperatif üstlenmektedir. Su hizmeti saatlik olarak verilmektedir ve kooperatif tarafından bir üst sınır vardır.
-  * **Çiftçi başı sınır:** Her çiftçinin bir seferde kullanabileceği en fazla saat (örn. 4 saat). Bu süre aralıksız kullanılır.
+  * **Çiftçi başı sınır (iki katmanlı):** (1) Tek seferlik sınır: bir seferde kullanılabilecek en fazla saat (örn. 4 saat), aralıksız kullanılır. (2) Aylık toplam sınır: bir çiftçinin ay içindeki toplam sulama saati (örn. 15 saat/ay).
   * **Birden fazla havuz vardır.** Her havuzun kendi kapasitesi (örn. 10 saatte boşalır) ve dolum süresi vardır. Kapasite dolunca, örneğin 2 çiftçiden sonra, ara verilir ve havuz doldurulur.
   * **Dolum süresi tahminidir:** Havuzlar güneş paneliyle doldurulur. Bulutlu havalarda dolum 1-2 saat uzayabilir. Bu yüzden sistem dolum süresini kesin değil, tahmini bir değer olarak tutar ve çalışan gerçekleşen duruma göre takvimi kaydırabilir.
   * **Rezervasyon aralığı:** Bir çiftçi, iki rezervasyonu arasında kooperatifin belirlediği kadar gün olacak şekilde başvurabilir (örn. 10 gün / 2 hafta).
@@ -34,7 +34,7 @@ Bu proje köydeki tarım kooperatifi için düşünülmüştür. Kooperatifin i�
   * Bu çalışma düzenini (çiftçi başı sınır, havuz kapasiteleri, tahmini dolum süreleri, rezervasyon aralığı, bölge kısıtları) **kooperatif sisteme kendisi girer** ve değiştirebilir. Sabit kodlanmamalıdır.
 * Tarım için ayrıca kendi makinaları vardır ve çiftçinin kullanımı için hazırda beklemektedir. Talep+onay usulü çalışır.
 * Aynı zamanda kooperatife bağlı bir alışveriş merkezi vardır ve burada; aldığı malzemeler için sözleşmeli olduğu firmalar, malzemeyi kendisi indirir.
-* Alışveriş merkezinde veresiye ve borç olarak nakit yardımı seçeneği de mevcuttur. Bu yardımlar, çiftçinin ileriki ayından kesilir. Eksi bakiye de gene ileriki döneme aktarılır.
+* Alışveriş merkezinde veresiye ve borç olarak nakit yardımı seçeneği de mevcuttur. Bu yardımlar, çiftçinin ileriki ayından kesilir. Eksi bakiye de gene ileriki döneme aktarılır. Nakit borç iki adımlıdır: muhasebe onaylar, kasiyer kasadan öder.
 * Kooperatife bağlı depo bulunmaktadır. Burada fazladan yem/gübre vs tutulmakta ve çiftçinin talebi sonrası kişiye özel satışı yapılmaktadır.
 * Kooperatif vereceği her hizmetin hangi dönemlerde alınabileceğini kendisi belirlemektedir.
 * Her ay sonunda çiftçi; satmış olduğu sütten gelen kazancından kooperatiften aldığı hizmet bedelinin düşmesi ile kalan kadar para alır.
@@ -71,9 +71,10 @@ Bu projedeki amaç şu şekildedir:
 * Muhasebe girdisini yapacak kişi (sözleşme ve fiyat verileri)
 * Çiftçi
 * Çalışan (hizmet taleplerini onaylayan/günlük süt verisini giren) (çiftçi adına işlem yapma yetkisi olan)
-* Admin (sistemde yaşanan bir arızada erişimi olup düzeltme yapabilecek kişi)
+* Admin (sistemde yaşanan bir arızada erişimi olup düzeltme yapabilecek kişi — yalnızca teknik; mali veriye erişimi yoktur)
+* Kasiyer (alışveriş merkezinde veresiye satışları giren kişi) *(2026-12-03'te eklendi)*
 
-> **Not:** Rol tanımı izin tabanlı da olmalıdır.
+> **Not:** Rol tanımı izin tabanlı da olmalıdır. Rollerin ayrıntılı izin matrisi ve kuralları: [`docs/roller-ve-izinler.md`](docs/roller-ve-izinler.md). Yetkiyle ilgili kod bu belgeye göre yazılır.
 
 ---
 
@@ -164,6 +165,13 @@ Bu projedeki amaç şu şekildedir:
 ### Kimlik Doğrulama
 * Üyelik kayıtları Excel'den import edilip TC no + telefon no eşleşmesiyle ilk giriş; tek seferlik OTP (SMS) sonrası kullanıcı kendi şifresini belirler; sonraki girişlerde şifre + "şifremi unuttum" durumunda tekrar OTP
 * Giriş sonrası oturum JWT + refresh token ile sürdürülür.
+* **Giriş tanımlayıcısı TC kimlik no'dur** (personel dahil herkes). Telefon yalnızca OTP'nin gideceği yerdir; bir ailede tek çiftçi hesabı olduğu için her telefon tek bir üyeye aittir. *(2026-12-03)*
+* **Şifre = 6 haneli, yalnızca rakam (PIN)**, tüm kullanıcılar için. *(2026-12-03, kullanıcı kararı)*
+  * Kolay PIN'ler reddedilir: aynı haneler, ardışık/tekrarlı desenler, doğum yılı biçimi (19xx/20xx ile başlayan), kişinin TC'si veya telefonunun parçası.
+  * **Kilit TC + IP birlikte sayılır** *(2026-12-03, kullanıcı kararı)*: aynı TC'ye aynı IP'den 5 yanlış denemede o IP için 15 dk kilit. Başka yerden gelen saldırgan gerçek kullanıcıyı kilitleyemez.
+  * **TC başına geniş sınır (IP'den bağımsız):** 1 saatte 30 yanlış denemede TC 1 saat kilitlenir (farklı IP'lerden PIN tahminini sınırlar). Bu geniş sınır, arada başarılı giriş olmadan **3 kez art arda dolarsa PIN geçersiz olur** ve yalnızca OTP ile yeni PIN belirlenerek girilebilir. Tek bir IP bu sınıra ulaşamaz.
+  * **SMS (OTP) telefon kotası yalnızca gerçekten SMS gönderilen istekleri sayar** *(2026-12-03, kullanıcı kararı)*; kota dolunca yanıt değişmez, SMS sessizce gönderilmez (kayıtlı TC anlaşılmasın diye).
+  * **Neden:** Köydeki kullanıcılar için kolay kullanım. 6 haneli PIN'in güvenliği deneme sınırlarına dayandığı için kilit kuralları sıkı tutulur.
 
 ---
 
@@ -174,6 +182,7 @@ Bu kurallar kod yazılırken her ajan tarafından uyulması gereken kurallardır
   * **Neden:** Kayan noktalı sayılar kuruş hatası üretir; hakediş hesabında çiftçiye eksik/fazla ödeme yapılmasına yol açar.
 * **Fiyat geçmişi:** Fiyatlar asla üzerine yazılmaz. Her fiyat kaydı "geçerlilik başlangıç tarihi" ile yeni bir satır olarak eklenir.
   * **Neden:** Fiyat grafiği ve geçmiş aylar için yapılan hakediş hesabı, o tarihte geçerli olan fiyata ihtiyaç duyar.
+  * **Hesaplamada kullanılacak fiyat:** Her süt/hizmet kaydı, **kendi tarihinde geçerli olan fiyatla** hesaplanır. Ay ortasında fiyat değişirse ayın iki parçası farklı fiyatlarla hesaplanır.
 * **KVKK — TC kimlik no:** Veritabanında şifreli saklanır. Aramalar için ayrıca hash'i tutulur. Loglara TC no yazılmaz.
   * **Neden:** TC kimlik no kişisel veridir ve KVKK kapsamında korunması zorunludur. Sunucunun Türkiye'de olması bu açıdan da doğru bir seçimdir.
 * **Offline eşitleme:** Mobilde offline girilen veriler (özellikle süt kayıtları) sunucuya gönderilirken çift kayıt ve çakışma oluşmamalıdır. Her kayıt istemcide üretilen benzersiz bir kimlik taşır; eşitleme akışı baştan tasarlanır.

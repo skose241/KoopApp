@@ -6,7 +6,7 @@ services:
     restart: unless-stopped
     env_file: .env
     ports:
-      - "${POSTGRES_HOST_PORT:-5433}:5432"
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5433}:5432"
     volumes:
       # Kalici volume: konteyner silinse bile veri kaybolmaz.
       - koopapp-pgdata:/var/lib/postgresql/data

@@ -1,0 +1,63 @@
+using Microsoft.AspNetCore.Mvc;
+
+namespace KoopApp.Api.Common.Errors;
+
+/// <summary>Makine okunur hata kodları (ProblemDetails "code" uzantısı). İstemci metne değil bu koda göre davranır.</summary>
+public static class ApiErrorCodes
+{
+    public const string InvalidCredentials = "invalid_credentials";
+    public const string AccountLocked = "account_locked";
+    public const string OtpCooldown = "otp_cooldown";
+    public const string RateLimited = "rate_limited";
+    public const string InvalidCode = "invalid_code";
+    public const string WeakPassword = "weak_password";
+    public const string ImportBusy = "import_busy";
+    public const string ImportConflict = "import_conflict";
+    public const string ValidationError = "validation_error";
+    public const string BadRequest = "bad_request";
+}
+
+/// <summary>
+/// Tek biçimli hata gövdesi: <c>title</c> kısa sabit metin, kullanıcıya gösterilecek açıklama <c>detail</c>'de, ayırt edici <c>code</c> uzantısı.
+/// </summary>
+public static class ApiProblem
+{
+    public static ProblemDetails Create(int status, string title, string detail, string? code = null, int? retryAfterSeconds = null)
+    {
+        var problem = new ProblemDetails { Status = status, Title = title, Detail = detail };
+        if (code is not null)
+        {
+            problem.Extensions["code"] = code;
+        }
+
+        if (retryAfterSeconds is not null)
+        {
+            problem.Extensions["retryAfterSeconds"] = retryAfterSeconds;
+        }
+
+        return problem;
+    }
+
+    public static IResult Result(int status, string title, string detail, string? code = null, int? retryAfterSeconds = null)
+        => new ProblemResult(Create(status, title, detail, code, retryAfterSeconds), retryAfterSeconds);
+
+    private sealed class ProblemResult(ProblemDetails problem, int? retryAfterSeconds) : IResult
+    {
+        public Task ExecuteAsync(HttpContext httpContext)
+        {
+            if (retryAfterSeconds is { } seconds)
+            {
+                httpContext.Response.Headers.RetryAfter = seconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            httpContext.Response.StatusCode = problem.Status ?? StatusCodes.Status500InternalServerError;
+            return httpContext.Response.WriteAsJsonAsync(problem, problem.GetType(), options: null, contentType: "application/problem+json");
+        }
+    }
+}
+
+/// <summary>Başka bir içe aktarma/önizleme işleniyor (eşzamanlılık sınırı dolu). 429 + import_busy.</summary>
+public sealed class ImportBusyException() : Exception("Şu anda başka bir içe aktarma işleniyor, biraz sonra tekrar deneyin.");
+
+/// <summary>Eşzamanlı içe aktarma benzersiz indeks çakışması yarattı. 409 + import_conflict.</summary>
+public sealed class ImportConflictException() : Exception("Aynı anda yapılan başka bir içe aktarma ile çakıştı. Önizlemeyi yenileyip tekrar deneyin.");
