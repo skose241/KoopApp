@@ -7,10 +7,12 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.DependencyInjection;
 
+using KoopApp.Api.TestSupport;
+
 namespace KoopApp.Api.Tests;
 
-public class GlobalExceptionHandlerTests(WebApplicationFactory<Program> factory)
-    : IClassFixture<WebApplicationFactory<Program>>
+public class GlobalExceptionHandlerTests(NoDatabaseFactory factory)
+    : IClassFixture<NoDatabaseFactory>
 {
     private const string SecretMessage = "gizli-ic-ayrinti-parola=123";
 

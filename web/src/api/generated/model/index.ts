@@ -6,4 +6,7 @@
  */
 
 export * from './databaseStatus';
+export * from './myPermissionsResponse';
+export * from './permissionResponse';
+export * from './roleResponse';
 export * from './systemStatusResponse';

@@ -16,3 +16,24 @@ export const GetSystemStatusResponse = zod.object({
     error: zod.string().nullable(),
   }),
 });
+
+export const ListRolesResponseItem = zod.object({
+  id: zod.uuid(),
+  name: zod.string(),
+  displayName: zod.string(),
+  permissions: zod.array(zod.string()),
+});
+export const ListRolesResponse = zod.array(ListRolesResponseItem);
+
+export const ListPermissionsResponseItem = zod.object({
+  name: zod.string(),
+  description: zod.string(),
+  group: zod.string(),
+  isFinancial: zod.boolean(),
+});
+export const ListPermissionsResponse = zod.array(ListPermissionsResponseItem);
+
+export const GetMyPermissionsResponse = zod.object({
+  userId: zod.uuid(),
+  permissions: zod.array(zod.string()),
+});

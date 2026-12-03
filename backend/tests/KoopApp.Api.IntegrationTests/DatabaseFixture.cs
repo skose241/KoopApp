@@ -1,0 +1,126 @@
+using KoopApp.Api.Authorization;
+using KoopApp.Api.Identity;
+using KoopApp.Api.Infrastructure.Persistence;
+using KoopApp.Api.TestSupport;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
+
+namespace KoopApp.Api.IntegrationTests;
+
+[CollectionDefinition(Name)]
+public sealed class DatabaseCollection : ICollectionFixture<DatabaseFixture>
+{
+    // Tüm entegrasyon testleri tek veritabanını paylaşır; bu yüzden aynı koleksiyonda SIRAYLA çalışır.
+    public const string Name = "Database";
+}
+
+/// <summary>
+/// Gerçek PostgreSQL üzerinde (ayrı test veritabanı) çalışan test sunucusu.
+/// Başlangıçta veritabanı SIFIRDAN kurulur: silinir, açılışta migration + seed ile yeniden oluşur.
+/// </summary>
+public sealed class DatabaseFixture : IAsyncLifetime
+{
+    public const string EnvironmentVariable = "KOOPAPP_TEST_DB";
+
+    private WebApplicationFactory<Program>? _factory;
+
+    public string ConnectionString { get; private set; } = string.Empty;
+
+    public IServiceProvider Services => _factory!.Services;
+
+    public async Task InitializeAsync()
+    {
+        // Atlamak yerine BAŞARISIZ olur: sessizce atlanan entegrasyon testi, "her şey yeşil" yanılgısı yaratır.
+        ConnectionString = Environment.GetEnvironmentVariable(EnvironmentVariable) ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(ConnectionString))
+        {
+            throw new InvalidOperationException(
+                $"{EnvironmentVariable} ortam değişkeni tanımlı değil. Entegrasyon testleri gerçek PostgreSQL ister. " +
+                "Örnek: KOOPAPP_TEST_DB=\"Host=localhost;Port=5433;Database=koopapp_test;Username=koopapp;Password=koopapp_dev\" " +
+                "(ayrıntı: backend/README.md).");
+        }
+
+        // Güvenlik: bu fixture veritabanını SİLER. Geliştirme veritabanını yanlışlıkla silmemek için ad '_test' ile bitmeli.
+        var database = new NpgsqlConnectionStringBuilder(ConnectionString).Database ?? string.Empty;
+        if (!database.EndsWith("_test", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"{EnvironmentVariable} içindeki veritabanı adı '_test' ile bitmeli (bulunan: '{database}'); testler bu veritabanını siler.");
+        }
+
+        var options = new DbContextOptionsBuilder<KoopAppDbContext>().UseNpgsql(ConnectionString).Options;
+        await using (var db = new KoopAppDbContext(options))
+        {
+            await db.Database.EnsureDeletedAsync();
+        }
+
+        // Sunucu ilk kez başlatılırken migration + seed çalışır (test ortamı "Testing": hata olursa gizlenmez, test patlar).
+        _factory = new WebApplicationFactory<Program>().WithWebHostBuilder(builder =>
+        {
+            builder.UseEnvironment("Testing");
+            builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(
+            [
+                new("ConnectionStrings:Default", ConnectionString),
+                new("Database:MigrateOnStartup", "true"),
+            ]));
+            builder.ConfigureServices(services => services.UseTestAuthentication());
+        });
+        _ = _factory.Services; // sunucuyu şimdi başlat
+    }
+
+    public HttpClient CreateClient(Guid? userId = null)
+    {
+        var client = _factory!.CreateClient();
+        return userId is { } id ? client.AsUser(id) : client;
+    }
+
+    /// <summary>Yeni bir kapsam (scope) açar: istek gibi, kendi DbContext + interceptor'larıyla.</summary>
+    public AsyncServiceScope CreateScope() => _factory!.Services.CreateAsyncScope();
+
+    /// <summary>
+    /// Verilen izinlere sahip yeni bir kullanıcı oluşturur (kendine ait yeni bir rol aracılığıyla).
+    /// Böylece testler ortak varsayılan rollere bağımlı olmaz ve birbirini etkilemez.
+    /// </summary>
+    public async Task<Guid> CreateUserWithPermissionsAsync(IEnumerable<string> permissions, bool isActive = true)
+    {
+        await using var scope = CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<KoopAppDbContext>();
+
+        var role = new ApplicationRole($"TestRole-{Guid.NewGuid():N}", "Test rolü");
+        role.NormalizedName = role.Name!.ToUpperInvariant();
+        var user = new ApplicationUser
+        {
+            UserName = $"user-{Guid.NewGuid():N}",
+            FullName = "Test Kullanıcı",
+            IsActive = isActive,
+        };
+        user.NormalizedUserName = user.UserName.ToUpperInvariant();
+
+        db.Roles.Add(role);
+        db.Users.Add(user);
+        db.UserRoles.Add(new IdentityUserRole<Guid> { UserId = user.Id, RoleId = role.Id });
+        foreach (var permission in permissions)
+        {
+            db.RoleClaims.Add(new IdentityRoleClaim<Guid>
+            {
+                RoleId = role.Id,
+                ClaimType = PermissionClaimTypes.Permission,
+                ClaimValue = permission,
+            });
+        }
+
+        await db.SaveChangesAsync();
+        return user.Id;
+    }
+
+    public Task DisposeAsync()
+    {
+        _factory?.Dispose();
+        return Task.CompletedTask;
+    }
+}

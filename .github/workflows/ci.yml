@@ -12,6 +12,21 @@ jobs:
     defaults:
       run:
         working-directory: backend
+    # Entegrasyon testleri gerçek PostgreSQL ister (Testcontainers'a henüz geçilmedi); servis konteyneri olarak çalışır.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: koopapp
+          POSTGRES_PASSWORD: koopapp_ci
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U koopapp"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
 
@@ -25,8 +40,11 @@ jobs:
       - name: Build
         run: dotnet build --no-restore --configuration Release
 
+      # Birim + entegrasyon testleri. Test veritabanı (koopapp_test) testler tarafından sıfırdan kurulur.
       - name: Test
         run: dotnet test --no-build --configuration Release
+        env:
+          KOOPAPP_TEST_DB: Host=localhost;Port=5432;Database=koopapp_test;Username=koopapp;Password=koopapp_ci
 
       # Derleme OpenAPI dosyasını yeniden üretir; commit edilmiş hâlinden farklıysa
       # geliştirici güncel dosyayı commit etmemiş demektir (web tipleri eskimiş olur).

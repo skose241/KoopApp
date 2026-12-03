@@ -1,12 +1,37 @@
+using KoopApp.Api.Identity;
+using KoopApp.Api.Infrastructure.Auditing;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 
 namespace KoopApp.Api.Infrastructure.Persistence;
 
-// Şimdilik varlık yok; Faz 1'de üye/rol varlıkları ile dolacak.
-public class KoopAppDbContext(DbContextOptions<KoopAppDbContext> options) : DbContext(options)
+public class KoopAppDbContext(DbContextOptions<KoopAppDbContext> options)
+    : IdentityDbContext<ApplicationUser, ApplicationRole, Guid>(options)
 {
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+
+    protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
+    {
+        // Para alanları için varsayılan: numeric(18,2). Kural: para her zaman decimal (CLAUDE.md "Temel Teknik Kurallar").
+        configurationBuilder.Properties<decimal>().HavePrecision(18, 2);
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        base.OnModelCreating(modelBuilder);
+
+        // Identity tablolarından "AspNet" öneki kaldırılır; şema okunaklı olsun.
+        modelBuilder.Entity<ApplicationUser>().ToTable("Users");
+        modelBuilder.Entity<ApplicationRole>().ToTable("Roles");
+        modelBuilder.Entity<Microsoft.AspNetCore.Identity.IdentityUserRole<Guid>>().ToTable("UserRoles");
+        modelBuilder.Entity<Microsoft.AspNetCore.Identity.IdentityUserClaim<Guid>>().ToTable("UserClaims");
+        modelBuilder.Entity<Microsoft.AspNetCore.Identity.IdentityUserLogin<Guid>>().ToTable("UserLogins");
+        modelBuilder.Entity<Microsoft.AspNetCore.Identity.IdentityUserToken<Guid>>().ToTable("UserTokens");
+        modelBuilder.Entity<Microsoft.AspNetCore.Identity.IdentityRoleClaim<Guid>>().ToTable("RoleClaims");
+
+        modelBuilder.Entity<ApplicationRole>().Property(r => r.DisplayName).HasMaxLength(100);
+        modelBuilder.Entity<ApplicationUser>().Property(u => u.FullName).HasMaxLength(200);
+
         // Varlık yapılandırmaları ayrı IEntityTypeConfiguration sınıflarında tutulup buradan toplu uygulanır.
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(KoopAppDbContext).Assembly);
     }
