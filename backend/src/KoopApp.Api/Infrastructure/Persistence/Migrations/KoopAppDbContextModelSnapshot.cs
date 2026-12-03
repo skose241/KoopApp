@@ -22,7 +22,7 @@ namespace KoopApp.Api.Infrastructure.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("KoopApp.Api.Features.Auth.LoginThrottle", b =>
+            modelBuilder.Entity("KoopApp.Api.Features.Auth.LoginNationalIdThrottle", b =>
                 {
                     b.Property<string>("NationalIdHash")
                         .HasMaxLength(64)
@@ -37,7 +37,34 @@ namespace KoopApp.Api.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime>("WindowStartUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.HasKey("NationalIdHash");
+
+                    b.ToTable("LoginNationalIdThrottles", (string)null);
+                });
+
+            modelBuilder.Entity("KoopApp.Api.Features.Auth.LoginThrottle", b =>
+                {
+                    b.Property<string>("NationalIdHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("IpHash")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<int>("FailedCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LockedUntilUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("NationalIdHash", "IpHash");
 
                     b.ToTable("LoginThrottles", (string)null);
                 });

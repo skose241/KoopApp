@@ -183,3 +183,93 @@ public class DataProtectionCertificateTests : IDisposable
         return string.Join(" | ", text);
     }
 }
+
+public class XlsxRowCountInspectionTests
+{
+    private static MemoryStream SheetZip(Action<Stream> writeSheet)
+    {
+        var stream = new MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(stream, System.IO.Compression.ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using var s = zip.CreateEntry("xl/worksheets/sheet1.xml", System.IO.Compression.CompressionLevel.SmallestSize).Open();
+            writeSheet(s);
+        }
+
+        stream.Position = 0;
+        return stream;
+    }
+
+    private static void WriteRows(Stream s, int rows, string? dimension)
+    {
+        using var w = new StreamWriter(s, new System.Text.UTF8Encoding(false), leaveOpen: true);
+        w.Write("""<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">""");
+        if (dimension is not null)
+        {
+            w.Write($"""<dimension ref="{dimension}"/>""");
+        }
+
+        w.Write("<sheetData>");
+        for (var r = 1; r <= rows; r++)
+        {
+            w.Write($"""<row r="{r}"><c r="A{r}"><v>1</v></c></row>""");
+        }
+
+        w.Write("</sheetData></worksheet>");
+    }
+
+    [Fact]
+    public void LargeSheetWithoutDimension_IsRejected_BeforeClosedXml()
+    {
+        // ClosedXML'e hiç verilmez: yalnızca Inspect çağrılır ve BadRequest fırlatır (okuyucu Inspect'ten sonra ClosedXML açar).
+        using var stream = SheetZip(s => WriteRows(s, 200_000, dimension: null));
+
+        var ex = Assert.Throws<KoopApp.Api.Common.Errors.BadRequestException>(() => XlsxSafetyInspector.Inspect(stream));
+        Assert.Contains("5000", ex.Message);
+    }
+
+    [Fact]
+    public void SheetWithLyingSmallDimension_IsRejected()
+    {
+        using var stream = SheetZip(s => WriteRows(s, XlsxSafetyInspector.MaxDimensionRows + 1, dimension: "A1:G10"));
+
+        Assert.Throws<KoopApp.Api.Common.Errors.BadRequestException>(() => XlsxSafetyInspector.Inspect(stream));
+    }
+
+    [Fact]
+    public void RowCountAtTheLimit_Passes()
+    {
+        using var stream = SheetZip(s => WriteRows(s, XlsxSafetyInspector.MaxDimensionRows, dimension: null));
+
+        XlsxSafetyInspector.Inspect(stream);
+    }
+
+    [Fact]
+    public void MaliciousHugeSheet_IsRejectedFast_WithoutLoadingItAll()
+    {
+        // ~1 milyon satır (~35 MB açılmış) sınırı aşar; sınır aşılır aşılmaz (ilk ~5 bin satırda) okuma kesilmelidir.
+        using var stream = SheetZip(s => WriteRows(s, 1_000_000, dimension: null));
+        var started = DateTime.UtcNow;
+
+        Assert.Throws<KoopApp.Api.Common.Errors.BadRequestException>(() => XlsxSafetyInspector.Inspect(stream));
+        Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(3));
+    }
+
+    [Fact]
+    public void LegitimateFullMemberList_FitsTheLimits()
+    {
+        // En büyük meşru dosya: sınırdaki 5.000 üye (uydurma veri). Hem satır sınırına hem 20 MB açılmış boyut sınırına takılmamalı.
+        var builder = new TestSupport.MemberWorkbookBuilder();
+        for (var i = 0; i < KoopApp.Api.Features.Members.Import.MemberImportOptions.MaxRows; i++)
+        {
+            builder.AddMember($"UYE-{i:D5}", TestSupport.FakeNationalId.Create(), $"Deneme Kişi {i}", TestSupport.FakeNationalId.CreatePhone(), "Merkez Mahallesi", "1250.50");
+        }
+
+        var bytes = builder.Build();
+        using var stream = new MemoryStream(bytes);
+        XlsxSafetyInspector.Inspect(stream);
+
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(bytes));
+        var expanded = zip.Entries.Sum(e => e.Length);
+        Assert.True(expanded < XlsxSafetyInspector.MaxUncompressedBytes / 2, $"açılmış boyut {expanded} bayt; sınırın yarısını geçmemeli");
+    }
+}

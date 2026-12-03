@@ -297,23 +297,6 @@ public class AuthTests(DatabaseFixture fixture)
         }
     }
 
-    [Fact]
-    public async Task PhoneHourlyLimit_IsCountedAcrossDifferentNationalIds()
-    {
-        var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
-        using var client = fixture.CreateClientWith(clock);
-        var phone = FakeNationalId.CreatePhone();
-
-        for (var i = 0; i < 5; i++)
-        {
-            Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsJsonAsync("/api/auth/activation/start",
-                new { nationalId = FakeNationalId.Create(), phoneNumber = phone })).StatusCode);
-        }
-
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await client.PostAsJsonAsync("/api/auth/activation/start",
-            new { nationalId = FakeNationalId.Create(), phoneNumber = phone })).StatusCode);
-    }
-
     // ---- PIN ----
 
     [Fact]
@@ -374,7 +357,7 @@ public class AuthTests(DatabaseFixture fixture)
     }
 
     [Fact]
-    public async Task FiveWrongPins_LockAccount_EvenForTheCorrectPin()
+    public async Task FiveWrongPins_LockThatTcIpPair_EvenForTheCorrectPin()
     {
         var a = await ImportMemberAsync();
         using var client = fixture.CreateClient();
@@ -385,16 +368,32 @@ public class AuthTests(DatabaseFixture fixture)
             Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(client, a, OtherPin)).StatusCode);
         }
 
-        Assert.Equal(HttpStatusCode.TooManyRequests, (await LoginAsync(client, a, OtherPin)).StatusCode); // 5. yanlış: kilit
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await LoginAsync(client, a, OtherPin)).StatusCode); // 5. yanlış: (TC, IP) kilidi
         Assert.Equal(HttpStatusCode.TooManyRequests, (await LoginAsync(client, a, Pin)).StatusCode);      // doğru PIN bile geçmez
 
         var userId = (await UserOfAsync(a)).Id.ToString();
-        Assert.True(await WithDbAsync(db => db.AuditLogs.AnyAsync(l => l.Action == AuditActions.AccountLocked && l.EntityId == userId)));
         Assert.True(await WithDbAsync(db => db.AuditLogs.AnyAsync(l => l.Action == AuditActions.LoginFailed && l.EntityId == userId)));
+        // Çift kilidi tek başına "hesap kilidi" değildir: ardışık kilit sayacına/denetim olayına dokunmaz.
+        Assert.False(await WithDbAsync(db => db.AuditLogs.AnyAsync(l => l.Action == AuditActions.AccountLocked && l.EntityId == userId)));
+        Assert.Equal(0, (await UserOfAsync(a)).ConsecutiveLockoutCount);
+    }
+
+    /// <summary>TC başına geniş sınırı (farklı IP'lerden) bir kez doldurur: 30 yanlış, her biri ayrı IP.</summary>
+    private static async Task TripNationalIdLimitAsync(HttpClient client, Account a, int round)
+    {
+        for (var i = 0; i < AuthPolicy.MaxFailedPasswordAttemptsPerNationalId; i++)
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+            {
+                Content = JsonContent.Create(new { nationalId = a.NationalId, password = OtherPin }),
+            };
+            request.Headers.Add(HeaderClientIpResolver.HeaderName, $"10.{round}.0.{i}");
+            await client.SendAsync(request);
+        }
     }
 
     [Fact]
-    public async Task ThreeConsecutiveLockouts_InvalidatePin_UntilOtpReset()
+    public async Task ThreeConsecutiveNationalIdLockouts_InvalidatePin_UntilOtpReset()
     {
         var a = await ImportMemberAsync();
         var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
@@ -404,19 +403,12 @@ public class AuthTests(DatabaseFixture fixture)
 
         for (var round = 1; round <= 3; round++)
         {
-            for (var i = 0; i < 5; i++)
-            {
-                await LoginAsync(client, a, OtherPin);
-            }
-
-            if (round < 3)
-            {
-                clock.Advance(TimeSpan.FromMinutes(16)); // 15 dk'lık kilit dolsun (sahte saat)
-            }
+            await TripNationalIdLimitAsync(client, a, round);
+            clock.Advance(AuthPolicy.NationalIdLockoutDuration + TimeSpan.FromMinutes(1)); // TC kilidi dolsun (sahte saat)
+            Assert.Equal(round, (await UserOfAsync(a)).ConsecutiveLockoutCount);
         }
 
         // 3. kilitlemeden sonra: kilit süresi dolsa bile doğru PIN geçmez; yanıt diğer hatalı girişlerle AYNI 401 (durum sızdırılmaz).
-        clock.Advance(TimeSpan.FromMinutes(16));
         Assert.Equal(HttpStatusCode.Unauthorized, (await LoginAsync(client, a, Pin)).StatusCode);
         Assert.Equal(AccountStatus.PasswordResetRequired, (await UserOfAsync(a)).AccountStatus);
         Assert.True(await WithDbAsync(db => db.AuditLogs.AnyAsync(l => l.Action == AuditActions.PinInvalidated && l.EntityId == userId.ToString())));
@@ -440,13 +432,10 @@ public class AuthTests(DatabaseFixture fixture)
         using var client = fixture.CreateClientWith(clock);
         await ActivateAsync(client, a);
 
-        for (var i = 0; i < 5; i++)
-        {
-            await LoginAsync(client, a, OtherPin);
-        }
+        await TripNationalIdLimitAsync(client, a, 1);
 
         Assert.Equal(1, (await UserOfAsync(a)).ConsecutiveLockoutCount);
-        clock.Advance(TimeSpan.FromMinutes(16));
+        clock.Advance(AuthPolicy.NationalIdLockoutDuration + TimeSpan.FromMinutes(1));
 
         Assert.Equal(HttpStatusCode.OK, (await LoginAsync(client, a, Pin)).StatusCode);
         Assert.Equal(0, (await UserOfAsync(a)).ConsecutiveLockoutCount);

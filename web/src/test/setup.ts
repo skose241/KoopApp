@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest';
+import { configure } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { resetSessionForTests } from '../auth/session';
 import { server } from './server';
@@ -36,3 +37,23 @@ class ResizeObserverStub {
   disconnect() {}
 }
 globalThis.ResizeObserver ??= ResizeObserverStub;
+
+// findBy*/waitFor varsayılanı 1000 ms: dosyanın ilk testinde lazy sayfa modülleri ve antd soğuk
+// başlangıcı (tüm paket paralel koşarken CPU çekişmesi) bu süreyi aşabiliyordu. Başarılı
+// durumda bekleme süresi uzamaz; yalnızca yavaş makinede gereksiz düşmeyi önler.
+configure({ asyncUtilTimeout: 5000 });
+
+// App.tsx'teki lazy sayfaları testler başlamadan yükle: ilk testin render'ı modül
+// dönüştürmesini beklemesin. (Hook süresi, test süresinden bağımsızdır.)
+beforeAll(async () => {
+  await Promise.all([
+    import('../pages/login/LoginPage'),
+    import('../pages/login/ActivationPage'),
+    import('../pages/login/PasswordResetPage'),
+    import('../pages/members/MembersPage'),
+    import('../pages/members/MemberImportPage'),
+    import('../pages/roles/RolesPage'),
+    import('../pages/NotFoundPage'),
+    import('../pages/SystemStatusPage'),
+  ]);
+}, 60_000);

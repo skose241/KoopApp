@@ -146,8 +146,11 @@ public class AuthHardeningTests(DatabaseFixture fixture)
         Assert.NotNull(row.LockedUntilUtc);
 
         var user = await UserOfAsync(a);
-        Assert.Equal(1, user.ConsecutiveLockoutCount); // kilitleyen tek çağrı
-        Assert.Equal(1, await WithDbAsync(db => db.AuditLogs.CountAsync(l => l.Action == AuditActions.AccountLocked && l.EntityId == user.Id.ToString())));
+        Assert.Equal(0, user.ConsecutiveLockoutCount); // tek IP (çift kilidi) ardışık kilit sayacını tetikleyemez
+        Assert.Equal(0, await WithDbAsync(db => db.AuditLogs.CountAsync(l => l.Action == AuditActions.AccountLocked && l.EntityId == user.Id.ToString())));
+        var wide = await WithDbAsync(db => db.LoginNationalIdThrottles.AsNoTracking().SingleAsync(t => t.NationalIdHash == hash));
+        Assert.Equal(AuthPolicy.MaxFailedPasswordAttempts, wide.FailedCount); // TC sayacı yalnızca çiftin saydığı denemeleri sayar (yarışan fazlalık şişirmez)
+        Assert.Null(wide.LockedUntilUtc);
         Assert.Equal(HttpStatusCode.TooManyRequests, (await LoginAsync(client, a, Pin)).StatusCode);
     }
 
@@ -186,6 +189,188 @@ public class AuthHardeningTests(DatabaseFixture fixture)
 
         Assert.Equal(1, responses.Count(r => r.StatusCode == HttpStatusCode.OK));
         Assert.Equal(7, responses.Count(r => r.StatusCode == HttpStatusCode.BadRequest));
+    }
+
+    // ---- Y1) kilit (TC, IP) çifti + TC başına geniş sınır ----
+
+    private static Task<HttpResponseMessage> LoginFromAsync(HttpClient client, Account a, string pin, string ip)
+    {
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/auth/login")
+        {
+            Content = JsonContent.Create(new { nationalId = a.NationalId, password = pin }),
+        };
+        request.Headers.Add(HeaderClientIpResolver.HeaderName, ip);
+        return client.SendAsync(request);
+    }
+
+    [Fact]
+    public async Task AttackFromAnotherIp_DoesNotLockTheRealUser()
+    {
+        var a = await ImportAsync();
+        using var client = fixture.CreateClient();
+        await ActivateAsync(client, a);
+
+        // Saldırgan başka bir IP'den 5 yanlış girer: kendi (TC, IP) çifti kilitlenir.
+        for (var i = 0; i < AuthPolicy.MaxFailedPasswordAttempts - 1; i++)
+        {
+            Assert.Equal(HttpStatusCode.Unauthorized, (await LoginFromAsync(client, a, OtherPin, "203.0.113.9")).StatusCode);
+        }
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await LoginFromAsync(client, a, OtherPin, "203.0.113.9")).StatusCode);
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await LoginFromAsync(client, a, Pin, "203.0.113.9")).StatusCode);
+
+        // Gerçek kullanıcı kendi IP'sinden etkilenmeden girer.
+        Assert.Equal(HttpStatusCode.OK, (await LoginFromAsync(client, a, Pin, "198.51.100.7")).StatusCode);
+        Assert.Equal(AccountStatus.Active, (await UserOfAsync(a)).AccountStatus);
+    }
+
+    [Fact]
+    public async Task AttackFromASingleIp_CannotInvalidateThePin_EvenOverManyHours()
+    {
+        var a = await ImportAsync();
+        var clock = new MutableTimeProvider(DateTimeOffset.UtcNow);
+        using var client = fixture.CreateClientWith(clock);
+        await ActivateAsync(client, a);
+
+        // 12 tur: her turda 5 yanlış (çift kilidi), kilit dolsun diye 16 dk ilerle (~3,2 saat; saatte en çok 20 yanlış sayılır).
+        for (var round = 0; round < 12; round++)
+        {
+            for (var i = 0; i < AuthPolicy.MaxFailedPasswordAttempts; i++)
+            {
+                await LoginFromAsync(client, a, OtherPin, "203.0.113.9");
+            }
+
+            clock.Advance(AuthPolicy.LockoutDuration + TimeSpan.FromMinutes(1));
+        }
+
+        var user = await UserOfAsync(a);
+        Assert.Equal(AccountStatus.Active, user.AccountStatus);
+        Assert.Equal(0, user.ConsecutiveLockoutCount);
+        Assert.False(await WithDbAsync(db => db.AuditLogs.AnyAsync(l => l.Action == AuditActions.PinInvalidated && l.EntityId == user.Id.ToString())));
+        Assert.Equal(HttpStatusCode.OK, (await LoginFromAsync(client, a, Pin, "198.51.100.7")).StatusCode);
+    }
+
+    [Fact]
+    public async Task AttackFromManyIps_IsStoppedByTheNationalIdLimit_AndLocksEveryone()
+    {
+        var a = await ImportAsync();
+        using var client = fixture.CreateClient();
+        await ActivateAsync(client, a);
+
+        var statuses = new List<HttpStatusCode>();
+        for (var i = 0; i < AuthPolicy.MaxFailedPasswordAttemptsPerNationalId; i++)
+        {
+            statuses.Add((await LoginFromAsync(client, a, OtherPin, $"192.0.2.{i}")).StatusCode); // her yanlış ayrı IP: çift kilidi hiç tetiklenmez
+        }
+
+        Assert.All(statuses.Take(AuthPolicy.MaxFailedPasswordAttemptsPerNationalId - 1), s => Assert.Equal(HttpStatusCode.Unauthorized, s));
+        Assert.Equal(HttpStatusCode.TooManyRequests, statuses[^1]);
+        // TC kilitli: gerçek kullanıcı dahil temiz bir IP'den doğru PIN bile geçmez (dağıtık saldırının bedeli).
+        Assert.Equal(HttpStatusCode.TooManyRequests, (await LoginFromAsync(client, a, Pin, "198.51.100.7")).StatusCode);
+        Assert.Equal(1, (await UserOfAsync(a)).ConsecutiveLockoutCount);
+    }
+
+    [Fact]
+    public async Task ParallelFailuresFromManyIps_AreAllCounted_AndTheNationalIdLocksExactlyOnce()
+    {
+        var a = await ImportAsync();
+        using var client = fixture.CreateClient();
+        await ActivateAsync(client, a);
+        var attempts = AuthPolicy.MaxFailedPasswordAttemptsPerNationalId + 10;
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, attempts).Select(i => LoginFromAsync(client, a, OtherPin, $"192.0.2.{i}")));
+
+        Assert.DoesNotContain(responses, r => (int)r.StatusCode >= 500);
+        var hash = await HashOf(a);
+        var row = await WithDbAsync(db => db.LoginNationalIdThrottles.AsNoTracking().SingleAsync(t => t.NationalIdHash == hash));
+        Assert.Equal(AuthPolicy.MaxFailedPasswordAttemptsPerNationalId, row.FailedCount); // kayıp artış yok, kilit sonrası fazla artış yok
+        Assert.NotNull(row.LockedUntilUtc);
+        var user = await UserOfAsync(a);
+        Assert.Equal(1, user.ConsecutiveLockoutCount);
+        Assert.Equal(1, await WithDbAsync(db => db.AuditLogs.CountAsync(l => l.Action == AuditActions.AccountLocked && l.EntityId == user.Id.ToString())));
+    }
+
+    [Fact]
+    public async Task ManyIpAttack_Responses_AreIdentical_ForRegisteredAndUnregisteredTc()
+    {
+        var registered = await ImportAsync();
+        var unknown = NewAccount();
+        using var client = fixture.CreateClient();
+        await ActivateAsync(client, registered);
+
+        var traces = new List<List<Problem>>();
+        foreach (var account in new[] { unknown, registered })
+        {
+            var trace = new List<Problem>();
+            for (var i = 0; i < AuthPolicy.MaxFailedPasswordAttemptsPerNationalId + 2; i++)
+            {
+                trace.Add(await ProblemOf(await LoginFromAsync(client, account, OtherPin, $"192.0.2.{i}")));
+            }
+
+            traces.Add(trace);
+        }
+
+        Assert.Equal(traces[0], traces[1]);
+        Assert.Equal((401, "invalid_credentials"), (traces[0][0].Status, traces[0][0].Code));
+        Assert.Equal((429, "account_locked"), (traces[0][AuthPolicy.MaxFailedPasswordAttemptsPerNationalId - 1].Status, traces[0][AuthPolicy.MaxFailedPasswordAttemptsPerNationalId - 1].Code));
+    }
+
+    // ---- bulgu 4) telefon başına OTP kotası yalnızca gerçek SMS'leri sayar ----
+
+    [Fact]
+    public async Task UnmatchedRequests_ForTheSamePhone_DoNotConsumeThePhoneQuota()
+    {
+        var a = await ImportAsync();
+        using var client = fixture.CreateClient();
+
+        // Kurbanın telefonunu bilen biri rastgele TC'lerle istek atar (her biri ayrı (TC, telefon) çifti, hiçbiri eşleşmez).
+        for (var i = 0; i < AuthPolicy.MaxOtpRequestsPerHour + 2; i++)
+        {
+            var r = await client.PostAsJsonAsync("/api/auth/activation/start", new { nationalId = FakeNationalId.Create(), phoneNumber = a.PhoneLocal });
+            Assert.Equal(HttpStatusCode.Accepted, r.StatusCode);
+        }
+
+        var real = await client.PostAsJsonAsync("/api/auth/activation/start", new { nationalId = a.NationalId, phoneNumber = a.PhoneLocal });
+        Assert.Equal(HttpStatusCode.Accepted, real.StatusCode);
+        Assert.Single(fixture.Sms.MessagesTo(a.PhoneE164)); // gerçek sahip kodunu aldı
+    }
+
+    [Fact]
+    public async Task WhenPhoneQuotaIsFull_MatchedAndUnmatchedResponses_AreIdentical_AndNoSmsIsSent()
+    {
+        var a = await ImportAsync();
+        var userId = (await UserOfAsync(a)).Id;
+        string phoneHash;
+        await using (var scope = fixture.CreateScope())
+        {
+            phoneHash = scope.ServiceProvider.GetRequiredService<IKeyedHasher>().Compute("phone", a.PhoneE164);
+            var db = scope.ServiceProvider.GetRequiredService<KoopAppDbContext>();
+            // Telefona bu saat içinde 5 SMS gitmiş (başka (TC, telefon) çiftlerinden; çift sınırı bu isteği yakalamaz).
+            for (var i = 0; i < AuthPolicy.MaxOtpRequestsPerHour; i++)
+            {
+                db.OtpChallenges.Add(new OtpChallenge
+                {
+                    Purpose = OtpPurpose.Activation,
+                    NationalIdHash = new string((char)('a' + i), 64),
+                    PhoneHash = phoneHash,
+                    UserId = userId,
+                    CodeHash = "x",
+                    CreatedAtUtc = DateTime.UtcNow,
+                    ExpiresAtUtc = DateTime.UtcNow.AddMinutes(5),
+                });
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        using var client = fixture.CreateClient();
+        var matched = await client.PostAsJsonAsync("/api/auth/activation/start", new { nationalId = a.NationalId, phoneNumber = a.PhoneLocal });
+        var unmatched = await client.PostAsJsonAsync("/api/auth/activation/start", new { nationalId = FakeNationalId.Create(), phoneNumber = a.PhoneLocal });
+
+        Assert.Equal(HttpStatusCode.Accepted, matched.StatusCode);
+        Assert.Equal(matched.StatusCode, unmatched.StatusCode);
+        Assert.Equal(await unmatched.Content.ReadAsStringAsync(), await matched.Content.ReadAsStringAsync());
+        Assert.Empty(fixture.Sms.MessagesTo(a.PhoneE164)); // kota dolu: SMS sessizce gönderilmez
     }
 
     // ---- 2) kullanıcı numaralandırma ----

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Text;
+using System.Xml;
 using System.Text.RegularExpressions;
 using KoopApp.Api.Common.Errors;
 
@@ -10,12 +11,14 @@ namespace KoopApp.Api.Features.Members.Import;
 /// ClosedXML'in belleği/CPU'yu tüketmesine yol açar (PoC: 287 KB dosya -> 20 sn CPU, +570 MB RAM).
 /// </summary>
 // Neden ayrı denetim: dosya boyutu sınırı (5 MB) SIKIŞTIRILMIŞ boyutu sınırlar; açılmış boyut için ek sınır gerekir.
-// Üç kademe: (1) başlıkta bildirilen boyut/girdi sayısı (ucuz), (2) sayfanın <dimension> bildirimi (yalnızca ilk baytlar okunur),
-// (3) gerçekten açılan bayt sayısı üst sınırı (başlık yalan söylese bile devasa açılımı keser).
+// Dört kademe: (1) başlıkta bildirilen boyut/girdi sayısı (ucuz), (2) sayfanın <dimension> bildirimi (yalnızca ilk baytlar okunur),
+// (3) gerçekten açılan bayt sayısı üst sınırı (başlık yalan söylese bile devasa açılımı keser),
+// (4) sayfa XML'inin akışla sayılan gerçek <row> sayısı (dimension olmayan/yalan söyleyen dosyayı ClosedXML'e vermeden reddeder).
+// Açılmış boyut sınırı 20 MB: 5.000 satırlık meşru üye listesi açılınca birkaç MB tutar; 20 MB bol pay bırakır, ClosedXML yükü ~2,5 kat azalır.
 internal static partial class XlsxSafetyInspector
 {
     public const int MaxEntries = 100;
-    public const long MaxUncompressedBytes = 50L * 1024 * 1024;
+    public const long MaxUncompressedBytes = 20L * 1024 * 1024;
 
     // Başlık satırı ilk 30 satırda aranabilir; veri satırı sınırının üstüne bu pay tanınır.
     public const int MaxDimensionRows = MemberImportOptions.MaxRows + 30;
@@ -110,7 +113,43 @@ internal static partial class XlsxSafetyInspector
                 }
             }
         }
+
+        // (4) Gerçek <row> sayısı: <dimension> yoksa ya da yalan söylüyorsa tek güvenilir sayı sayfanın kendisidir. Sayfa XML'i
+        // AKIŞ olarak (XmlReader) okunur, hiçbir şey belleğe yüklenmez; sınır aşılır aşılmaz okuma kesilir. Tüm sayfalarda TOPLAM sayılır
+        // (ClosedXML hepsini yükler).
+        long rowCount = 0;
+        foreach (var entry in SheetEntries(zip))
+        {
+            using var stream = entry.Open();
+            using var xml = XmlReader.Create(stream, new XmlReaderSettings
+            {
+                DtdProcessing = DtdProcessing.Prohibit,
+                XmlResolver = null,
+                IgnoreWhitespace = true,
+                IgnoreComments = true,
+            });
+
+            try
+            {
+                while (xml.Read())
+                {
+                    if (xml.NodeType == XmlNodeType.Element && xml.LocalName == "row" && ++rowCount > MaxDimensionRows)
+                    {
+                        throw new BadRequestException(
+                            $"Sayfa çok büyük: en fazla {MemberImportOptions.MaxRows} satır olabilir (dosyada {MaxDimensionRows} satırdan fazla satır var).");
+                    }
+                }
+            }
+            catch (XmlException)
+            {
+                throw Unreadable();
+            }
+        }
     }
+
+    private static IEnumerable<ZipArchiveEntry> SheetEntries(ZipArchive zip)
+        => zip.Entries.Where(e => e.FullName.StartsWith("xl/worksheets/", StringComparison.OrdinalIgnoreCase)
+                                  && e.FullName.EndsWith(".xml", StringComparison.OrdinalIgnoreCase));
 
     private static int ReadUpTo(Stream stream, byte[] buffer)
     {
@@ -128,7 +167,7 @@ internal static partial class XlsxSafetyInspector
         => new("Dosya okunamadı. Geçerli bir Excel (.xlsx) dosyası yüklediğinizden emin olun.");
 
     private static BadRequestException TooLarge()
-        => new("Dosya açıldığında çok büyük (en fazla 50 MB). Daha küçük bir dosya yükleyin.");
+        => new("Dosya açıldığında çok büyük (en fazla 20 MB). Daha küçük bir dosya yükleyin.");
 }
 
 /// <summary>

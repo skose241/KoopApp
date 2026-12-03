@@ -62,6 +62,10 @@ export default defineConfig(({ mode }) => {
       environment: 'jsdom',
       globals: true,
       setupFiles: ['./src/test/setup.ts'],
+      // userEvent ile yazma içeren çok adımlı akış testleri, tüm paket paralel koşarken
+      // 5 sn varsayılanını aşabiliyordu (CPU çekişmesi); başarılı testi yavaşlatmaz.
+      testTimeout: 20_000,
+      hookTimeout: 60_000,
     },
   };
 });

@@ -93,6 +93,7 @@ En yeni oturum en üstte yer alır.
 
 **Yayından önce (Faz 7, `docs/yol-haritasi.md`)**
 - Data Protection anahtarlarını sertifikayla koruma + tek seferlik anahtar rotasyonu (TC'leri yeniden şifreleme); anahtarların sunucu dışına yedeği. `NationalId:HashKey`, `Jwt:SigningKey` ortam değişkeninden.
+- **Y2 — gerçek IP testi (son aşamada, gerçek Caddy kurulumunda):** proxy arkasında tüm istekler tek IP görünür → IP hız sınırı herkese ortak olur, "TC + IP" kilidi işlevini kaybeder. Farklı istemcilerin farklı IP göründüğü ve sahte `X-Forwarded-For` ile IP değiştirilemediği test edilecek. Ayrıntı: `docs/yol-haritasi.md` Faz 7.
 - Proxy arkasında `ForwardedHeaders`; production CORS, HSTS, güvenlik başlıkları; web build'inde `VITE_API_BASE_URL` (verilmezse build bilerek hata verir).
 - Production şu an **bilerek açılmıyor** (gerçek SMS gönderici yok — Faz 5).
 

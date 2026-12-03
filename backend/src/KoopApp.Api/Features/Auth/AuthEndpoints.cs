@@ -1,5 +1,6 @@
 using KoopApp.Api.Common.Cqrs;
 using KoopApp.Api.Common.Errors;
+using KoopApp.Api.Infrastructure.Security;
 
 namespace KoopApp.Api.Features.Auth;
 
@@ -59,8 +60,9 @@ public static class AuthEndpoints
             .WithName("SetPassword").WithSummary("Şifre belirleme jetonu ile yeni 6 haneli şifreyi kaydet; oturum açılır.")
             .Produces<AuthSessionResponse>().Produces(StatusCodes.Status400BadRequest);
 
-        group.MapPost("/login", async (LoginRequest r, ICommandHandler<LoginCommand, AuthResult<AuthSessionResponse>> h, CancellationToken ct) =>
-                ToSession(await h.HandleAsync(new LoginCommand(r.NationalId, r.Password), ct)))
+        group.MapPost("/login", async (LoginRequest r, HttpContext http, IClientIpResolver ip,
+                ICommandHandler<LoginCommand, AuthResult<AuthSessionResponse>> h, CancellationToken ct) =>
+                ToSession(await h.HandleAsync(new LoginCommand(r.NationalId, r.Password, ip.Resolve(http)), ct)))
             .WithName("Login").WithSummary("TC + şifre ile giriş.")
             .Produces<AuthSessionResponse>().Produces(StatusCodes.Status400BadRequest).Produces(StatusCodes.Status401Unauthorized)
             .Produces(StatusCodes.Status403Forbidden).Produces(StatusCodes.Status429TooManyRequests);
@@ -113,7 +115,8 @@ public static class AuthEndpoints
             string.Join(" ", result.Errors ?? []), ApiErrorCodes.WeakPassword),
         // Kilit mesajı var olan ve olmayan TC için BİREBİR aynıdır (numaralandırma yok).
         AuthFailure.LockedOut => ApiProblem.Result(StatusCodes.Status429TooManyRequests, "Hesap kilitli",
-            "Çok fazla hatalı deneme yapıldı. 15 dakika sonra tekrar deneyin ya da 'PIN'imi unuttum'u kullanın.", ApiErrorCodes.AccountLocked, 15 * 60),
+            "Çok fazla hatalı deneme yapıldı. Bir süre sonra tekrar deneyin ya da 'PIN'imi unuttum'u kullanın.", ApiErrorCodes.AccountLocked,
+            (int)Math.Ceiling((result.RetryAfter ?? AuthPolicy.LockoutDuration).TotalSeconds)),
         // Neden tek mesaj: TC yok / PIN yanlış / hesap pasif / aktive edilmemiş / PIN'i geçersiz ayırt edilmez (kullanıcı numaralandırma).
         _ => ApiProblem.Result(StatusCodes.Status401Unauthorized, "Giriş başarısız",
             "TC kimlik no ya da PIN hatalı. PIN'inizi hatırlamıyorsanız ya da hesabınız kilitlendiyse 'PIN'imi unuttum'u kullanın.",

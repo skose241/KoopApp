@@ -85,7 +85,7 @@ internal sealed class SetPasswordHandler(
         user.AccountStatus = AccountStatus.Active;
         user.ConsecutiveLockoutCount = 0;
         // Kilit/sayaç da sıfırlanır: PIN'ini unutan kullanıcı OTP sahibi olduğunu kanıtladı.
-        await throttle.ResetAsync(user.NationalIdHash ?? string.Empty, cancellationToken);
+        await throttle.ResetAllAsync(user.NationalIdHash ?? string.Empty, cancellationToken);
 
         if (wasReset)
         {

@@ -1,6 +1,8 @@
 using KoopApp.Api.Authorization;
 using KoopApp.Api.Features.Auth;
 using KoopApp.Api.Infrastructure.Sms;
+using KoopApp.Api.Infrastructure.Security;
+using Microsoft.AspNetCore.Http;
 using KoopApp.Api.Identity;
 using KoopApp.Api.Infrastructure.Persistence;
 using KoopApp.Api.TestSupport;
@@ -83,7 +85,12 @@ public sealed class DatabaseFixture : IAsyncLifetime
                 new("RateLimiting:Auth:PermitLimit", "100000"),
             ]));
             // Gerçek JWT şeması kullanılır; SMS göndericisi mesajları yakalar (yalnızca testte).
-            builder.ConfigureServices(services => services.AddSingleton<ISmsSender>(Sms));
+            builder.ConfigureServices(services =>
+            {
+                services.AddSingleton<ISmsSender>(Sms);
+                // Testler "farklı IP"yi X-Test-Client-Ip başlığıyla simüle eder (TestServer uzak adres vermez).
+                services.AddSingleton<IClientIpResolver, HeaderClientIpResolver>();
+            });
         });
         _ = _factory.Services; // sunucuyu şimdi başlat
     }
@@ -188,4 +195,13 @@ public sealed class DatabaseFixture : IAsyncLifetime
         _factory?.Dispose();
         return Task.CompletedTask;
     }
+}
+
+/// <summary>Yalnızca test: istemci IP'sini X-Test-Client-Ip başlığından alır; yoksa tek (varsayılan) IP.</summary>
+public sealed class HeaderClientIpResolver : IClientIpResolver
+{
+    public const string HeaderName = "X-Test-Client-Ip";
+
+    public string Resolve(HttpContext context)
+        => context.Request.Headers.TryGetValue(HeaderName, out var value) && value.Count > 0 ? value[0]! : "default-test-ip";
 }

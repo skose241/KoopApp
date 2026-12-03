@@ -91,6 +91,7 @@ builder.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationSc
 builder.Services.AddSingleton<IAccessTokenService, AccessTokenService>();
 builder.Services.AddScoped<IAuthSessionIssuer, AuthSessionIssuer>();
 builder.Services.AddScoped<ILoginThrottle, LoginThrottleService>();
+builder.Services.AddSingleton<IClientIpResolver, RemoteAddressClientIpResolver>();
 builder.Services.AddSingleton<IKeyedHasher, KeyedHasher>();
 builder.Services.AddScoped<BootstrapAdminSeeder>();
 builder.Services.AddOptions<BootstrapAdminOptions>().BindConfiguration(BootstrapAdminOptions.SectionName);

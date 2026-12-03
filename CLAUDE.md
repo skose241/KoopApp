@@ -168,7 +168,9 @@ Bu projedeki amaç şu şekildedir:
 * **Giriş tanımlayıcısı TC kimlik no'dur** (personel dahil herkes). Telefon yalnızca OTP'nin gideceği yerdir; bir ailede tek çiftçi hesabı olduğu için her telefon tek bir üyeye aittir. *(2026-12-03)*
 * **Şifre = 6 haneli, yalnızca rakam (PIN)**, tüm kullanıcılar için. *(2026-12-03, kullanıcı kararı)*
   * Kolay PIN'ler reddedilir: aynı haneler, ardışık/tekrarlı desenler, doğum yılı biçimi (19xx/20xx ile başlayan), kişinin TC'si veya telefonunun parçası.
-  * 5 yanlış denemede 15 dk kilit; **3 ardışık kilitten sonra PIN geçersiz olur** ve yalnızca OTP ile yeni PIN belirlenerek girilebilir.
+  * **Kilit TC + IP birlikte sayılır** *(2026-12-03, kullanıcı kararı)*: aynı TC'ye aynı IP'den 5 yanlış denemede o IP için 15 dk kilit. Başka yerden gelen saldırgan gerçek kullanıcıyı kilitleyemez.
+  * **TC başına geniş sınır (IP'den bağımsız):** 1 saatte 30 yanlış denemede TC 1 saat kilitlenir (farklı IP'lerden PIN tahminini sınırlar). Bu geniş sınır, arada başarılı giriş olmadan **3 kez art arda dolarsa PIN geçersiz olur** ve yalnızca OTP ile yeni PIN belirlenerek girilebilir. Tek bir IP bu sınıra ulaşamaz.
+  * **SMS (OTP) telefon kotası yalnızca gerçekten SMS gönderilen istekleri sayar** *(2026-12-03, kullanıcı kararı)*; kota dolunca yanıt değişmez, SMS sessizce gönderilmez (kayıtlı TC anlaşılmasın diye).
   * **Neden:** Köydeki kullanıcılar için kolay kullanım. 6 haneli PIN'in güvenliği deneme sınırlarına dayandığı için kilit kuralları sıkı tutulur.
 
 ---

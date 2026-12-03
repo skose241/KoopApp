@@ -17,6 +17,7 @@ public class KoopAppDbContext(DbContextOptions<KoopAppDbContext> options)
     public DbSet<OtpChallenge> OtpChallenges => Set<OtpChallenge>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<LoginThrottle> LoginThrottles => Set<LoginThrottle>();
+    public DbSet<LoginNationalIdThrottle> LoginNationalIdThrottles => Set<LoginNationalIdThrottle>();
 
     /// <summary>Data Protection anahtar halkası. DİKKAT: bu tablo kaybolursa şifreli TC'ler çözülemez (bkz. backend/README.md).</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

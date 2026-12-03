@@ -39,14 +39,17 @@ internal sealed class StartOtpHandler(
         // --- Hız sınırları: eşleşme olsun olmasın AYNI sayaçlar (aksi halde 429 hesabın varlığını ele verir). ---
         // KARAR: bekleme (60 sn) ve saatlik sınır (5) (TC, telefon) ÇİFTİ başına sayılır, TC başına değil. Neden: TC başına sayılsaydı
         // kurbanın TC'sini bilen biri yanlış telefonlarla istek yağdırıp kurbanın OTP alma hakkını bitirebilirdi (hizmet engelleme).
-        // Telefon başına ve IP başına sınırlar ayrıca durur (SMS bombalama / toplu deneme için).
+        // IP başına sınır ayrıca durur (rate limiter). Telefon başına saatlik sınır (SMS bombalama) YALNIZCA gerçekten SMS giden
+        // (TC + telefon eşleşen, UserId dolu) istekleri sayar: eşleşmeyen istekler kota tüketirse, kurbanın telefonunu bilen biri
+        // rastgele TC'lerle istek atıp o telefona OTP gitmesini engelleyebilirdi. Kota dolunca 429 DÖNÜLMEZ (429 eşleşmeyi sızdırır);
+        // yanıt aynı 202 kalır ve SMS sessizce gönderilmez.
         var windowStart = now - AuthPolicy.OtpHourlyWindow;
         var byPair = await db.OtpChallenges.AsNoTracking()
             .Where(c => c.NationalIdHash == nationalIdHash && c.PhoneHash == phoneHash && c.CreatedAtUtc >= windowStart)
             .Select(c => c.CreatedAtUtc).ToListAsync(cancellationToken);
-        var byPhone = await db.OtpChallenges.AsNoTracking()
-            .Where(c => c.PhoneHash == phoneHash && c.CreatedAtUtc >= windowStart)
-            .Select(c => c.CreatedAtUtc).ToListAsync(cancellationToken);
+        var sentToPhone = await db.OtpChallenges.AsNoTracking()
+            .CountAsync(c => c.PhoneHash == phoneHash && c.UserId != null && c.CreatedAtUtc >= windowStart, cancellationToken);
+        var phoneQuotaFull = sentToPhone >= AuthPolicy.MaxOtpRequestsPerHour;
 
         if (byPair.Count > 0)
         {
@@ -57,14 +60,11 @@ internal sealed class StartOtpHandler(
             }
         }
 
-        foreach (var requests in new[] { byPair, byPhone })
+        if (byPair.Count >= AuthPolicy.MaxOtpRequestsPerHour)
         {
-            if (requests.Count >= AuthPolicy.MaxOtpRequestsPerHour)
-            {
-                // En eski isteğin pencereden çıkacağı an.
-                var wait = requests.Min() + AuthPolicy.OtpHourlyWindow - now;
-                return AuthResult<bool>.Fail(AuthFailure.RateLimited, retryAfter: wait > TimeSpan.Zero ? wait : AuthPolicy.OtpResendCooldown);
-            }
+            // En eski isteğin pencereden çıkacağı an.
+            var wait = byPair.Min() + AuthPolicy.OtpHourlyWindow - now;
+            return AuthResult<bool>.Fail(AuthFailure.RateLimited, retryAfter: wait > TimeSpan.Zero ? wait : AuthPolicy.OtpResendCooldown);
         }
 
         // --- Eşleşme: TC ile bulunur, telefon KARŞILAŞTIRILIR (telefon tanımlayıcı değil: ortak aile telefonu olabilir). ---
@@ -74,6 +74,8 @@ internal sealed class StartOtpHandler(
             ? user?.AccountStatus == AccountStatus.PendingActivation
             : user?.AccountStatus is AccountStatus.Active or AccountStatus.PasswordResetRequired;
         var matched = user is { IsActive: true } && statusMatches && user.PhoneNumber == phone;
+        // Telefon kotası dolmuşsa eşleşen istekte de yanıt aynıdır; yalnızca SMS gitmez ve satır "gönderilmiş" sayılmaz (UserId boş).
+        var send = matched && !phoneQuotaFull;
 
         // Eşleşmeyen yolda da kod üretilip özetlenir ve satır yazılır: iki yolun işi ve süresi (SMS hariç) aynı kalsın.
         var challengeId = Guid.CreateVersion7();
@@ -84,14 +86,14 @@ internal sealed class StartOtpHandler(
             Purpose = command.Purpose,
             NationalIdHash = nationalIdHash,
             PhoneHash = phoneHash,
-            UserId = matched ? user!.Id : null,
+            UserId = send ? user!.Id : null,
             CodeHash = OtpChallenge.HashCode(hasher, challengeId, code),
             CreatedAtUtc = now,
             ExpiresAtUtc = now + AuthPolicy.OtpLifetime,
         });
         await db.SaveChangesAsync(cancellationToken);
 
-        if (matched)
+        if (send)
         {
             try
             {

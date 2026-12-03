@@ -9,7 +9,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KoopApp.Api.Features.Auth;
 
-public sealed record LoginCommand(string NationalId, string Password);
+/// <param name="ClientIp">Kilit anahtarı için normalleştirilmiş istemci IP'si (bkz. IClientIpResolver).</param>
+public sealed record LoginCommand(string NationalId, string Password, string ClientIp);
 
 public sealed class LoginValidator : AbstractValidator<LoginCommand>
 {
@@ -32,6 +33,7 @@ internal sealed class LoginHandler(
     UserManager<ApplicationUser> userManager,
     INationalIdProtector protector,
     ILoginThrottle throttle,
+    IKeyedHasher hasher,
     IAuthSessionIssuer sessions,
     IAuditEvents audit,
     TimeProvider time) : ICommandHandler<LoginCommand, AuthResult<AuthSessionResponse>>
@@ -40,11 +42,12 @@ internal sealed class LoginHandler(
     {
         var now = time.GetUtcNow().UtcDateTime;
         var hash = protector.ComputeLookupHash(command.NationalId);
+        var ipHash = hasher.Compute("login-ip", command.ClientIp); // ham IP saklanmaz
 
-        // Kilitliyken şifre hiç denenmez (doğru PIN bile kabul edilmez) ve sayaç artmaz.
-        if (await throttle.GetLockedUntilAsync(hash, now, cancellationToken) is not null)
+        // (TC, IP) çifti ya da TC (geniş sınır) kilitliyken şifre hiç denenmez (doğru PIN bile kabul edilmez) ve sayaç artmaz.
+        if (await throttle.GetLockedUntilAsync(hash, ipHash, now, cancellationToken) is { } lockedUntil)
         {
-            return AuthResult<AuthSessionResponse>.Fail(AuthFailure.LockedOut);
+            return AuthResult<AuthSessionResponse>.Fail(AuthFailure.LockedOut, retryAfter: lockedUntil - now);
         }
 
         // Salt okunur yükleme: bu akışta kullanıcı satırı izlenip kaydedilmez.
@@ -66,10 +69,10 @@ internal sealed class LoginHandler(
 
         if (!passwordOk)
         {
-            return await HandleFailureAsync(user, hash, now, cancellationToken);
+            return await HandleFailureAsync(user, hash, ipHash, now, cancellationToken);
         }
 
-        await throttle.ResetAsync(hash, cancellationToken);
+        await throttle.ResetPairAsync(hash, ipHash, cancellationToken);
         await db.Users.Where(u => u.Id == user!.Id && u.ConsecutiveLockoutCount != 0)
             .ExecuteUpdateAsync(s => s.SetProperty(u => u.ConsecutiveLockoutCount, 0), cancellationToken); // başarılı giriş "ardışık" zinciri keser
         audit.Record(db, AuditActions.LoginSucceeded, AuditEntityTypes.User, user!.Id.ToString(), AuditCategory.Technical, null, user.Id);
@@ -79,16 +82,17 @@ internal sealed class LoginHandler(
     }
 
     private async Task<AuthResult<AuthSessionResponse>> HandleFailureAsync(
-        ApplicationUser? user, string hash, DateTime now, CancellationToken cancellationToken)
+        ApplicationUser? user, string hash, string ipHash, DateTime now, CancellationToken cancellationToken)
     {
-        var state = await throttle.RegisterFailureAsync(hash, now, cancellationToken);
+        var state = await throttle.RegisterFailureAsync(hash, ipHash, now, cancellationToken);
 
         if (user is not null)
         {
             audit.Record(db, AuditActions.LoginFailed, AuditEntityTypes.User, user.Id.ToString(), AuditCategory.Technical, null, user.Id);
 
-            // Yalnızca eşiği geçiren TEK çağrı buraya girer (atomik SQL); ardışık kilit sayacı bu yüzden de çift artmaz.
-            if (state.JustLocked)
+            // Yalnızca TC başına geniş sınırı (tüm IP'ler toplamı) aşan TEK çağrı buraya girer (atomik SQL). (TC, IP) çifti kilidi burayı tetiklemez:
+            // aksi halde tek bir IP kurbanın PIN'ini geçersiz kılabilirdi.
+            if (state.NationalIdJustLocked)
             {
                 var consecutive = (await RawSql.QueryAsync(db,
                     """UPDATE "Users" SET "ConsecutiveLockoutCount" = "ConsecutiveLockoutCount" + 1 WHERE "Id" = @id RETURNING "ConsecutiveLockoutCount" """,
@@ -96,8 +100,8 @@ internal sealed class LoginHandler(
                 audit.Record(db, AuditActions.AccountLocked, AuditEntityTypes.User, user.Id.ToString(), AuditCategory.Technical,
                     new { ConsecutiveLockoutCount = consecutive }, user.Id);
 
-                // 6 haneli PIN'in güvenliği deneme sınırına dayanır: art arda 3 kilitlemeden sonra PIN geçersiz sayılır ve
-                // yalnızca OTP ile yeni PIN belirlenebilir. Aksi halde saldırgan her 15 dk'da 5 deneme ile günlere yayarak kırabilir.
+                // 6 haneli PIN'in güvenliği deneme sınırına dayanır: TC başına geniş sınırın art arda 3 kez dolmasından sonra PIN geçersiz sayılır ve
+                // yalnızca OTP ile yeni PIN belirlenebilir. Aksi halde dağıtık saldırgan günlere yayarak kırabilir.
                 if (consecutive >= AuthPolicy.MaxConsecutiveLockouts)
                 {
                     await db.Users.Where(u => u.Id == user.Id).ExecuteUpdateAsync(s => s
@@ -112,7 +116,9 @@ internal sealed class LoginHandler(
         }
 
         await db.SaveChangesAsync(cancellationToken); // yalnızca audit satırları eklenir
-        return AuthResult<AuthSessionResponse>.Fail(state.LockedUntilUtc is not null ? AuthFailure.LockedOut : AuthFailure.InvalidCredentials);
+        return state.LockedUntilUtc is { } until
+            ? AuthResult<AuthSessionResponse>.Fail(AuthFailure.LockedOut, retryAfter: until - now)
+            : AuthResult<AuthSessionResponse>.Fail(AuthFailure.InvalidCredentials);
     }
 
     private static readonly ApplicationUser DummyUser = new();
