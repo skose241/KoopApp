@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/KoopApp.Api/KoopApp.Api.csproj" />
+    <Project Path="src/KoopApp.Domain/KoopApp.Domain.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/KoopApp.Api.Tests/KoopApp.Api.Tests.csproj" />
+    <Project Path="tests/KoopApp.Domain.Tests/KoopApp.Domain.Tests.csproj" />
+  </Folder>
+</Solution>

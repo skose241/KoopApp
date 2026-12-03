@@ -1,2 +1,9 @@
 # Editör ayarları (kişisel, repoya gönderilmez)
 .vscode/
+
+# Docker yerel ortam değişkenleri (şifre içerir)
+docker/.env
+
+# .NET derleme çıktıları
+bin/
+obj/

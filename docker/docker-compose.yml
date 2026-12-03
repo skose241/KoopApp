@@ -1,0 +1,20 @@
+# Gelistirme ortami: yalnizca PostgreSQL. API ve web yerelde calisir.
+services:
+  db:
+    image: postgres:17
+    container_name: koopapp-db
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      # Kalici volume: konteyner silinse bile veri kaybolmaz.
+      - koopapp-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  koopapp-pgdata:

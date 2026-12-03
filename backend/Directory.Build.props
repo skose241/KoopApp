@@ -1,0 +1,10 @@
+<Project>
+  <!-- Tüm projeler için ortak ayarlar. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Uyarılar hata sayılır: sorunlar birikmeden derleme aşamasında yakalanır. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+  </PropertyGroup>
+</Project>

@@ -40,8 +40,12 @@ En yeni oturum en üstte yer alır.
   - Yeni "Temel Teknik Kurallar" bölümü: para için `decimal`, fiyat geçmişi üzerine yazılmaz, TC no şifreli (KVKK), offline eşitlemede çift kayıt önlenir.
   - Ajan tanımları (`.claude/agents/`) yeni pakete göre güncellendi.
 
+- **Yol haritası kabul edildi** → `docs/yol-haritasi.md` (Faz 0–7). Öncelik **önce web paneli**, mobil sonra.
+- Çalışma düzeni: kullanıcı kodu okur/sorgular, değişiklik yapmaz; işi ajanlar yapar. Her faz ayrı dalda geliştirilir, PR ile `main`'e birleştirilir.
+- Faz 0 başladı: dal `faz-0-iskelet`. Backend iskeleti backend-agent'a verildi; ardından web-agent web iskeletini kuracak, reviewer-agent kontrol edecek.
+
 ### Açık konular / Sıradaki adımlar
-- Klasör yapısının belirlenmesi (örn. `backend/`, `web/`, `mobile/`, `docker/`).
+- Faz 0'ın tamamlanması (backend iskeleti → web iskeleti → reviewer kontrolü → PR).
 - Veritabanı şemasının (varlıklar: Çiftçi, Süt kaydı, Yem/Gübre/İlaç siparişi, Su rezervasyonu, Makine talebi, Alışveriş/Borç, Depo stoğu, Sözleşme/Fiyat geçmişi, Dönem tanımları) taslağı.
 - İzin tabanlı rol modelinin detaylandırılması.
 - Aylık hakediş hesaplamasının kurallarının netleştirilmesi (eksi bakiye devri, borç kesintisi sırası).
