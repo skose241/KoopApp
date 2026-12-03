@@ -7,3 +7,9 @@ docker/.env
 # .NET derleme çıktıları
 bin/
 obj/
+
+# Web (Node)
+node_modules/
+web/dist/
+*.tsbuildinfo
+web/.env.local

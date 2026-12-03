@@ -30,3 +30,40 @@ jobs:
       # geliştirici güncel dosyayı commit etmemiş demektir (web tipleri eskimiş olur).
       - name: OpenAPI dosyası güncel mi
         run: git diff --exit-code -- openapi/koopapp.json
+
+  web:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+
+      - name: Bağımlılıkları kur
+        run: npm ci
+
+      # Orval çıktısı commit edilmiş hâlinden farklıysa geliştirici
+      # `npm run api:generate` çalıştırıp sonucu commit etmemiş demektir.
+      - name: API istemcisini yeniden üret
+        run: npm run api:generate
+
+      - name: Üretilen kod güncel mi
+        run: git diff --exit-code -- src/api/generated
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Tip kontrolü
+        run: npm run typecheck
+
+      - name: Test
+        run: npm test -- --run
+
+      - name: Build
+        run: npm run build
