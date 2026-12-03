@@ -13,3 +13,7 @@ node_modules/
 web/dist/
 *.tsbuildinfo
 web/.env.local
+
+# Log ve test kapsam raporları
+*.log
+web/coverage/

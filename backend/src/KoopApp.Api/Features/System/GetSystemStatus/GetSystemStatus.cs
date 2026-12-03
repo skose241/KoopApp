@@ -16,9 +16,11 @@ public sealed record SystemStatusResponse(
     DateTime ServerTimeUtc,
     DatabaseStatus Database);
 
-public sealed class GetSystemStatusHandler(KoopAppDbContext db, IHostEnvironment environment)
+public sealed class GetSystemStatusHandler(KoopAppDbContext db, IHostEnvironment environment, ILogger<GetSystemStatusHandler> logger)
     : IQueryHandler<GetSystemStatusQuery, SystemStatusResponse>
 {
+    public const string DatabaseUnreachableMessage = "Veritabanına bağlanılamadı.";
+
     public async Task<SystemStatusResponse> HandleAsync(GetSystemStatusQuery query, CancellationToken cancellationToken)
     {
         var provider = db.Database.ProviderName;
@@ -29,11 +31,13 @@ public sealed class GetSystemStatusHandler(KoopAppDbContext db, IHostEnvironment
             // Bağlantıyı gerçekten dener. Veritabanı kapalıysa API çökmez; durum "connected=false" olarak bildirilir
             // (sağlık ekranının amacı da sorunu göstermektir).
             var connected = await db.Database.CanConnectAsync(cancellationToken);
-            database = new DatabaseStatus(connected, provider, connected ? null : "Veritabanına bağlanılamadı.");
+            database = new DatabaseStatus(connected, provider, connected ? null : DatabaseUnreachableMessage);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            database = new DatabaseStatus(false, provider, ex.Message);
+            // İstisna ayrıntısı (sunucu adı, kullanıcı vb. içerebilir) istemciye verilmez; yalnızca log'a yazılır.
+            logger.LogWarning(ex, "Veritabanı bağlantı kontrolü başarısız oldu.");
+            database = new DatabaseStatus(false, provider, DatabaseUnreachableMessage);
         }
 
         var version = typeof(GetSystemStatusHandler).Assembly

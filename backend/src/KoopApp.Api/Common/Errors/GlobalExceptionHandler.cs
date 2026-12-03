@@ -10,6 +10,9 @@ namespace KoopApp.Api.Common.Errors;
 /// </summary>
 public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
 {
+    // RFC 7807 gereği hata gövdesi application/problem+json olarak işaretlenir.
+    private const string ProblemJsonContentType = "application/problem+json";
+
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
     {
@@ -27,7 +30,9 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                     Status = StatusCodes.Status400BadRequest,
                     Title = "Doğrulama hatası",
                 },
-                cancellationToken);
+                options: null,
+                contentType: ProblemJsonContentType,
+                cancellationToken: cancellationToken);
             return true;
         }
 
@@ -41,7 +46,9 @@ public sealed class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logge
                 Status = StatusCodes.Status500InternalServerError,
                 Title = "Beklenmeyen bir hata oluştu.",
             },
-            cancellationToken);
+            options: null,
+            contentType: ProblemJsonContentType,
+            cancellationToken: cancellationToken);
         return true;
     }
 }

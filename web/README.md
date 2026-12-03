@@ -2,24 +2,30 @@
 
 React + TypeScript + Vite + Ant Design + TanStack Query. API istemcisi Orval ile backend'in OpenAPI tanımından üretilir.
 
+## Ön koşullar
+
+- Node.js 24 veya üzeri (CI Node 24 kullanır) ve npm.
+- Çalışan backend: `http://localhost:5080` (bkz. `backend/README.md`).
+- Backend'in veritabanı için Docker Desktop (PostgreSQL konteyneri).
+
 ## Çalıştırma
 
 ```bash
 cd web
-npm install
+npm ci                 # package-lock.json'a birebir uyarak kurar
 npm run dev            # http://localhost:5173
 ```
 
-Backend (`http://localhost:5080`) çalışıyor olmalı; bkz. `backend/README.md`. Farklı adres için `web/.env.local` içine `VITE_API_BASE_URL=http://...` yazın.
+Farklı adres için `web/.env.local` içine `VITE_API_BASE_URL=http://...` yazın.
 
-| Komut | Ne yapar |
-| --- | --- |
-| `npm run lint` | ESLint |
-| `npm run typecheck` | `tsc --noEmit` |
-| `npm test -- --run` | Vitest (API, MSW ile taklit edilir; gerçek backend gerekmez) |
-| `npm run build` | Üretim derlemesi (`dist/`) |
-| `npm run api:generate` | OpenAPI'den API kodunu yeniden üretir |
-| `npm run format` | Prettier |
+| Komut                  | Ne yapar                                                     |
+| ---------------------- | ------------------------------------------------------------ |
+| `npm run lint`         | ESLint                                                       |
+| `npm run typecheck`    | `tsc --noEmit`                                               |
+| `npm test -- --run`    | Vitest (API, MSW ile taklit edilir; gerçek backend gerekmez) |
+| `npm run build`        | Üretim derlemesi (`dist/`)                                   |
+| `npm run api:generate` | OpenAPI'den API kodunu yeniden üretir                        |
+| `npm run format`       | Prettier                                                     |
 
 ## Klasör yapısı
 

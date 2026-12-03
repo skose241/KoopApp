@@ -6,5 +6,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Uyarılar hata sayılır: sorunlar birikmeden derleme aşamasında yakalanır. -->
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- apiVersion içine commit hash'i girmesin: sürüm çıktısı sade ve her commit'te aynı kalır. -->
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
 </Project>

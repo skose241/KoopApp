@@ -29,6 +29,8 @@ public class SystemStatusEndpointTests(WebApplicationFactory<Program> factory)
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var root = json.RootElement;
         Assert.False(root.GetProperty("database").GetProperty("connected").GetBoolean());
+        // İstisna ayrıntısı sızmamalı; sabit mesaj dönmeli.
+        Assert.Equal("Veritabanına bağlanılamadı.", root.GetProperty("database").GetProperty("error").GetString());
         Assert.True(root.TryGetProperty("apiVersion", out _));
         Assert.True(root.TryGetProperty("serverTimeUtc", out _));
         Assert.False(string.IsNullOrEmpty(root.GetProperty("environment").GetString()));

@@ -2,18 +2,30 @@
 
 ASP.NET Core Web API (.NET 10) + EF Core + PostgreSQL. MediatR kullanılmaz; kendi minimal CQRS altyapımız vardır.
 
+## Ön koşullar
+
+* .NET 10 SDK (`dotnet --version` 10.x göstermeli)
+* Docker Desktop **açık ve çalışır durumda** olmalı (veritabanı konteyneri için)
+* Node: yalnızca web paneli için gerekir; sürüm bilgisi `web/README.md` içindedir
+
 ## Çalıştırma
 
-```bash
-# 1) Veritabanı (docker/.env yoksa önce: cp docker/.env.example docker/.env)
-cd docker && docker compose up -d        # PostgreSQL -> localhost:5433
-
-# 2) API  (http://localhost:5080)
-cd backend/src/KoopApp.Api && dotnet run --launch-profile http
-
-# 3) Testler
-cd backend && dotnet test
-```
+1. Ortam dosyasını oluşturun (yalnızca ilk seferde; `docker/.env` git'e girmez):
+   ```bash
+   cp docker/.env.example docker/.env
+   ```
+2. Veritabanını başlatın (PostgreSQL -> localhost:5433):
+   ```bash
+   cd docker && docker compose up -d
+   ```
+3. API'yi çalıştırın (http://localhost:5080):
+   ```bash
+   cd backend/src/KoopApp.Api && dotnet run --launch-profile http
+   ```
+4. Testleri çalıştırın (veritabanı gerektirmez):
+   ```bash
+   cd backend && dotnet test
+   ```
 
 * Durum kontrolü: `GET http://localhost:5080/api/system/status`
 * Development'ta OpenAPI: `/openapi/v1.json`, arayüz: `/scalar/v1`

@@ -42,10 +42,18 @@ En yeni oturum en üstte yer alır.
 
 - **Yol haritası kabul edildi** → `docs/yol-haritasi.md` (Faz 0–7). Öncelik **önce web paneli**, mobil sonra.
 - Çalışma düzeni: kullanıcı kodu okur/sorgular, değişiklik yapmaz; işi ajanlar yapar. Her faz ayrı dalda geliştirilir, PR ile `main`'e birleştirilir.
-- Faz 0 başladı: dal `faz-0-iskelet`. Backend iskeleti backend-agent'a verildi; ardından web-agent web iskeletini kuracak, reviewer-agent kontrol edecek.
+- **Faz 0 tamamlandı** (dal `faz-0-iskelet`, PR açıldı — birleştirme kararı kullanıcıda):
+  - Backend: .NET 10, kendi CQRS altyapısı (`backend/src/KoopApp.Api/Common/Cqrs/`), `GET /api/system/status`, OpenAPI → `backend/openapi/koopapp.json`, 7 test.
+  - Web: Vite + React + Ant Design (Türkçe), Orval ile üretilen kod `web/src/api/generated/`, "Sistem Durumu" sayfası, 7 test.
+  - Docker: PostgreSQL 17, **host portu 5433** (5432 makinede başka PostgreSQL tarafından kullanılıyor). Çalıştırmadan önce Docker Desktop açık olmalı.
+  - CI (GitHub Actions): backend + web job'ları; OpenAPI ve üretilen kodun güncelliğini kontrol ediyor.
+  - `.gitattributes` ile LF satır sonu (CRLF uyarıları kalktı).
+  - reviewer-agent incelemesi: kritik bulgu yok; 3 önemli bulgu (hata mesajı sızıntısı, CI'ın yeni dosyaları görmemesi, hata yönetimi testleri) düzeltildi.
+- Çalışma akışı oturdu: ajan işi yapar → ben build/testleri kendim tekrar çalıştırırım → reviewer-agent inceler → düzeltme → PR.
 
 ### Açık konular / Sıradaki adımlar
-- Faz 0'ın tamamlanması (backend iskeleti → web iskeleti → reviewer kontrolü → PR).
+- Faz 0 PR'ının GitHub'da CI'dan geçtiğinin görülmesi ve kullanıcının birleştirmesi.
+- **Faz 1 (üyeler, roller, giriş):** başlamadan önce izin tabanlı rol modeli ve üye Excel'inin formatı netleştirilmeli (kullanıcıdan örnek Excel istenecek).
 - Veritabanı şemasının (varlıklar: Çiftçi, Süt kaydı, Yem/Gübre/İlaç siparişi, Su rezervasyonu, Makine talebi, Alışveriş/Borç, Depo stoğu, Sözleşme/Fiyat geçmişi, Dönem tanımları) taslağı.
 - İzin tabanlı rol modelinin detaylandırılması.
 - Aylık hakediş hesaplamasının kurallarının netleştirilmesi (eksi bakiye devri, borç kesintisi sırası).
