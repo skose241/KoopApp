@@ -58,7 +58,7 @@ En yeni oturum en üstte yer alır.
   - Süt kaydı: çalışan aynı gün içinde düzeltir, sonrasında yalnızca muhasebe.
   - Hakediş: muhasebe hazırlar, **yönetim kurulu onaylar**, ay kilitlenir; sonraki düzeltmeler yeni aya düzeltme kaydı olarak girer.
   - **Admin mali veriye erişemez**, yalnızca teknik yönetim.
-  - Kimse kendisiyle ilgili işlemi onaylayamaz (çıkar çatışması kuralı). Her değişiklik audit kaydına düşer.
+  - Çıkar çatışması kuralı **kaldırıldı** (bazı işleri tek kişi yürütüyor, onaylayacak ikinci kişi yok). Denetim, her değişikliğin audit kaydına düşmesiyle sağlanıyor.
 
 ### Açık konular / Sıradaki adımlar
 - **Faz 1 devamı:** kullanıcıdan örnek üye Excel'i (gerçek TC'ler değiştirilmiş) istenecek → içe aktarma formatı buna göre.
