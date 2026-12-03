@@ -25,7 +25,17 @@ export default defineConfig({
               name: 'vendor-antd-rc',
               test: /node_modules[/](@rc-component|rc-[^/]+)[/]/,
             },
+            // Veri bileşenleri (tablo, tarih seçici, yükleme, seçim...) ayrı: panel sayfaları eklendikçe
+            // tek antd parçası 500 kB'ı aşıyordu.
+            {
+              name: 'vendor-antd-data',
+              test: /node_modules[/]antd[/]es[/](table|pagination|select|date-picker|calendar|time-picker|upload|tree|tree-select|cascader|transfer|list|segmented|statistic|steps|drawer|modal|result|skeleton|descriptions)[/]/,
+            },
             { name: 'vendor-antd', test: /node_modules[/]antd[/]/ },
+            {
+              name: 'vendor-libs',
+              test: /node_modules[/](zod|dayjs|@tanstack|msw)[/]/,
+            },
             {
               name: 'vendor-react',
               test: /node_modules[/](react|react-dom|react-router|react-router-dom|scheduler)[/]/,
