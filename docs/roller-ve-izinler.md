@@ -19,7 +19,17 @@
 8. **Admin mali veriye erişemez:** Admin yalnızca teknik yönetim yapar (kullanıcı/rol, sistem ayarları). Süt, borç ve hakediş verilerini göremez ve değiştiremez. Mali düzeltmeleri muhasebe yapar.
    * **Neden:** Teknik erişimi olan kişinin aynı zamanda para kayıtlarını değiştirebilmesi kötüye kullanıma ve hataya açık bir kapı olur.
    * **Dolaylı yollar da kapalıdır:** Admin'in mali veriye dolaylı ulaştığı işlemlere de izin verilmez (örn. açılış bakiyesi içeren Excel içe aktarma). Rol yönetimi yazılırken sunucu, Admin rolüne mali izin eklenmesini **reddetmelidir**.
-   * **Hesap ele geçirmeye karşı:** Aktif hesabı olan bir kullanıcının telefonu toplu işlemlerle (Excel) değiştirilemez; telefon değişikliği ayrı ve doğrulamalı bir işlemle yapılır (OTP o telefona gittiği için telefonu değiştiren, hesabı ele geçirebilir).
+   * **Hesap ele geçirmeye karşı:** Aktif hesabı olan bir kullanıcının telefonu toplu işlemlerle (Excel) değiştirilemez; telefon değişikliği ayrı ve doğrulamalı bir işlemle yapılır (OTP o telefona gittiği için telefonu değiştiren, hesabı ele geçirebilir). Ayrıntı: ilke 10.
+9. **Mali rol ataması iki adımlıdır** *(2026-12-03, kullanıcı kararı)*: İçinde en az bir **mali izin** bulunan rol "mali rol"dür (rol adına değil, izin içeriğine bakılır; bugünkü matrise göre Çiftçi dışındaki Çalışan, Kasiyer, Muhasebe ve Yönetim Kurulu). Admin bir kişiye mali rol atamayı **önerir**; atama ancak bir **Yönetim Kurulu** üyesi onaylayınca geçerli olur. Kurul reddedebilir, Admin bekleyen öneriyi geri çekebilir.
+   * **Admin rolü ile mali rol aynı kişide birleşemez.** Sunucu bu birleşimi hem öneri hem onay anında reddeder.
+   * Mali rolün **kaldırılması** yetki azalttığı için onay beklemez; Admin doğrudan yapar.
+   * **Mali izin:** başkalarının mali verisini gören ya da değiştiren izinler: süt, sözleşme/fiyat girişi, alışveriş/borç, hakediş, mali raporlar, açılış bakiyesi ve Excel içe aktarma. **Yalnızca kendi kaydı (👤) kapsamındaki izinler ve fiyatları görme mali izin sayılmaz.** Hangi iznin mali olduğu izin kataloğunda işaretlenir ve testle bu belgeye bağlanır.
+   * Bu tanımla Çiftçi rolü mali rol değildir; Admin doğrudan atar. Admin aynı zamanda üye (çiftçi) olabilir, çünkü Çiftçi rolüyle yalnızca kendi verisini görür.
+   * **Neden:** Admin kendine ya da güvendiği birine mali rol vererek "Admin mali veriye erişemez" kuralını dolaylı yoldan aşmasın.
+10. **Telefon değişikliği** *(2026-12-03, kullanıcı kararı)*: Ayrı bir izindir (Çalışan, Muhasebe); **Admin'de yoktur**. Kişinin telefonu yalnızca bu izinle değiştirilir (üye düzenleme ekranından değiştirilemez).
+    * **Aktif hesapta:** yeni telefona SMS kodu gider, kod girilince değişiklik geçerli olur. Eski telefona "numaranız değiştirildi; siz yapmadıysanız kooperatife bildirin" SMS'i gider. Değişiklikten sonra **72 saat** boyunca yeni telefonla "PIN'imi unuttum" kullanılamaz; mevcut PIN çalışmaya devam eder.
+    * **Henüz aktive edilmemiş hesapta:** değişiklik hemen geçerli olur (yeni telefona SMS kodu doğrulaması yine yapılır).
+    * **Neden:** Değişikliği yapan personel numarayı kendi telefonuyla değiştirirse SMS kodu ona gelir. Bekleme süresi ve eski telefona giden bildirim, gerçek sahibinin durumu fark edip itiraz etmesine zaman tanır.
 
 ## Roller
 
@@ -44,7 +54,13 @@
 | Üye ekleme/düzenleme | | | | ✅ | | ✅ |
 | Excel'den üye içe aktarma ⁵ | | | | ✅ | | |
 | Üyeyi pasifleştirme | | | | | ✅ | ✅ |
-| Kullanıcı ve rol yönetimi | | | | | | ✅ |
+| Telefon numarasını değiştirme ⁶ | | ✅ | | ✅ | | |
+| Kullanıcı ve rol yönetimi ⁷ | | | | | | ✅ |
+| Mali rol atamasını onaylama ⁷ | | | | | ✅ | |
+
+⁶ Ayrıntı: ilke 10. Aktif hesapta yeni telefona SMS doğrulaması, eski telefona bildirim, 72 saat "PIN'imi unuttum" beklemesi.
+
+⁷ Admin mali rol atamasını yalnızca önerir; Yönetim Kurulu onaylayınca geçerli olur. Admin rolü mali bir rolle aynı kişide birleşemez (ilke 9).
 
 ¹ Kasiyer yalnızca satış yaparken üyeyi seçebilecek kadar bilgi görür (ad, üye no). TC ve telefon görmez.
 
@@ -117,3 +133,4 @@
 * Admin mali verilere erişemez; yalnızca teknik yönetim yapar.
 * Çıkar çatışması kuralı **uygulanmaz**: yetkisi olan kişi kendisiyle ilgili işlemi de yapabilir. Denetim işlem kaydı (audit) ile sağlanır.
 * Faz 1 incelemesi sonrası: Excel içe aktarma yalnızca Muhasebe'de; audit'te kişisel alanlar için yalnızca "değişti" yazılır; aktif hesabın telefonu Excel'le değiştirilemez; Admin rolüne mali izin eklenemez (sunucu kuralı).
+* Kullanıcı yönetimi kararları: mali rol ataması Admin önerir + Yönetim Kurulu onaylar; Admin rolü mali rolle birleşemez (ilke 9). Telefon değişikliği ayrı izin, Admin'de yok; aktif hesapta yeni telefona SMS + eski telefona bildirim + 72 saat bekleme (ilke 10). Rol izinlerinin panelden düzenlenmesi şimdilik **yok**; izin matrisi bu belge ve kodla birlikte değişir.
