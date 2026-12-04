@@ -1,5 +1,7 @@
 using KoopApp.Api.Features.Auth;
 using KoopApp.Api.Features.Members;
+using KoopApp.Api.Features.Milk;
+using KoopApp.Api.Features.Pricing;
 using KoopApp.Api.Features.Users;
 using KoopApp.Api.Identity;
 using KoopApp.Api.Infrastructure.Auditing;
@@ -15,6 +17,10 @@ public class KoopAppDbContext(DbContextOptions<KoopAppDbContext> options)
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Member> Members => Set<Member>();
     public DbSet<MemberOpeningBalance> MemberOpeningBalances => Set<MemberOpeningBalance>();
+    public DbSet<Supplier> Suppliers => Set<Supplier>();
+    public DbSet<Product> Products => Set<Product>();
+    public DbSet<Price> Prices => Set<Price>();
+    public DbSet<MilkRecord> MilkRecords => Set<MilkRecord>();
     public DbSet<RoleAssignmentProposal> RoleAssignmentProposals => Set<RoleAssignmentProposal>();
     public DbSet<OtpChallenge> OtpChallenges => Set<OtpChallenge>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();

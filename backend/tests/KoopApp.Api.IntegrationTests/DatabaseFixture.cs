@@ -146,6 +146,14 @@ public sealed class DatabaseFixture : IAsyncLifetime
         return WithToken(factory.CreateClient(), userId);
     }
 
+    /// <summary>Aynı veritabanını kullanan, servisleri değiştirilmiş ayrı bir sunucudan (ör. sahte hakediş kilidi) istemci üretir.</summary>
+    public HttpClient CreateClientWithServices(Action<IServiceCollection> configure, Guid? userId = null)
+    {
+        var factory = _factory!.WithWebHostBuilder(builder => builder.ConfigureServices(configure));
+        _extraFactories.Add(factory);
+        return WithToken(factory.CreateClient(), userId);
+    }
+
     /// <summary>Yeni bir kapsam (scope) açar: istek gibi, kendi DbContext + interceptor'larıyla.</summary>
     public AsyncServiceScope CreateScope() => _factory!.Services.CreateAsyncScope();
 

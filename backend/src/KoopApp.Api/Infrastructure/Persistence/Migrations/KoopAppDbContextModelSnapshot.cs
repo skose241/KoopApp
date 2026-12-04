@@ -260,6 +260,220 @@ namespace KoopApp.Api.Infrastructure.Persistence.Migrations
                         });
                 });
 
+            modelBuilder.Entity("KoopApp.Api.Features.Milk.MilkRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ClientRecordId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date");
+
+                    b.Property<string>("DeleteReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("DeletedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("DeletedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("EnteredByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("MemberId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<decimal>("QuantityKg")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
+
+                    b.Property<string>("Shift")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<DateTime?>("UpdatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ClientRecordId")
+                        .IsUnique();
+
+                    b.HasIndex("Date");
+
+                    b.HasIndex("MemberId", "Date", "Shift")
+                        .IsUnique()
+                        .HasDatabaseName("IX_MilkRecords_Member_Date_Shift_Active")
+                        .HasFilter("\"DeletedAtUtc\" IS NULL");
+
+                    b.ToTable("MilkRecords", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_MilkRecords_Delete_AllOrNone", "(\"DeletedAtUtc\" IS NULL AND \"DeletedByUserId\" IS NULL AND \"DeleteReason\" IS NULL) OR (\"DeletedAtUtc\" IS NOT NULL AND \"DeleteReason\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_MilkRecords_Quantity_Positive", "\"QuantityKg\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("KoopApp.Api.Features.Pricing.Price", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("CancelReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("CancelledAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CancelledByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly>("EffectiveFrom")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<decimal>("UnitPrice")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId", "EffectiveFrom")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Prices_Product_EffectiveFrom_Active")
+                        .HasFilter("\"CancelledAtUtc\" IS NULL");
+
+                    b.ToTable("Prices", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Prices_Cancel_AllOrNone", "(\"CancelledAtUtc\" IS NULL AND \"CancelledByUserId\" IS NULL AND \"CancelReason\" IS NULL) OR (\"CancelledAtUtc\" IS NOT NULL AND \"CancelledByUserId\" IS NOT NULL AND \"CancelReason\" IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Prices_UnitPrice_Positive", "\"UnitPrice\" > 0");
+                        });
+                });
+
+            modelBuilder.Entity("KoopApp.Api.Features.Pricing.Product", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("SupplierId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Unit")
+                        .IsRequired()
+                        .HasMaxLength(16)
+                        .HasColumnType("character varying(16)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Category")
+                        .IsUnique()
+                        .HasDatabaseName("IX_Products_SingleMilk")
+                        .HasFilter("\"Category\" = 'Milk'");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("SupplierId");
+
+                    b.ToTable("Products", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = new Guid("018f0000-0000-7000-8000-000000000001"),
+                            Category = "Milk",
+                            Code = "SUT",
+                            CreatedAtUtc = new DateTime(2026, 12, 4, 0, 0, 0, 0, DateTimeKind.Utc),
+                            IsActive = true,
+                            Name = "Süt",
+                            Unit = "Kg"
+                        });
+                });
+
+            modelBuilder.Entity("KoopApp.Api.Features.Pricing.Supplier", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateOnly?>("ContractEnd")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly?>("ContractStart")
+                        .HasColumnType("date");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Suppliers", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Suppliers_Contract_Order", "\"ContractEnd\" IS NULL OR \"ContractStart\" IS NULL OR \"ContractEnd\" >= \"ContractStart\"");
+                        });
+                });
+
             modelBuilder.Entity("KoopApp.Api.Features.Users.RoleAssignmentProposal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -641,6 +855,32 @@ namespace KoopApp.Api.Infrastructure.Persistence.Migrations
                         .HasForeignKey("KoopApp.Api.Features.Members.MemberOpeningBalance", "MemberId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("KoopApp.Api.Features.Milk.MilkRecord", b =>
+                {
+                    b.HasOne("KoopApp.Api.Features.Members.Member", null)
+                        .WithMany()
+                        .HasForeignKey("MemberId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KoopApp.Api.Features.Pricing.Price", b =>
+                {
+                    b.HasOne("KoopApp.Api.Features.Pricing.Product", null)
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("KoopApp.Api.Features.Pricing.Product", b =>
+                {
+                    b.HasOne("KoopApp.Api.Features.Pricing.Supplier", null)
+                        .WithMany()
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("KoopApp.Api.Features.Users.RoleAssignmentProposal", b =>

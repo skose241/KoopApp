@@ -43,6 +43,12 @@ public static class AuditActions
     public const string Updated = "Updated";
     public const string Deleted = "Deleted";
 
+    // Süt/fiyat (Faz 2; Financial). Tekil Created/Updated kayıtlarına ek olarak GEREKÇEYİ ve eski/yeni değeri tek yerde taşıyan özel olaylar.
+    public const string MilkRecordCorrected = "MilkRecordCorrected";
+    public const string MilkRecordDeleted = "MilkRecordDeleted";
+    public const string MilkImported = "MilkImported";
+    public const string PricesImported = "PricesImported";
+
     /// <summary>Üye Excel içe aktarma özeti (özel olay; bkz. IAuditEvents).</summary>
     public const string MembersImported = "MembersImported";
 

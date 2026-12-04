@@ -53,7 +53,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Üye bilgilerini görüntüleme | 👤 | ✅ | ✅ ¹ | ✅ | ✅ | ✅ |
 | Üye ekleme/düzenleme | | | | ✅ | | ✅ |
-| Excel'den üye içe aktarma ⁵ | | | | ✅ | | |
+| Excel'den içe aktarma (üye listesi, fiyat geçmişi, geçmiş süt kayıtları) ⁵ | | | | ✅ | | |
 | Üyeyi pasifleştirme | | | | | ✅ | ✅ |
 | Telefon numarasını değiştirme ⁶ | | ✅ | | ✅ | | |
 | Kullanıcı ve rol yönetimi ⁷ | | | | | | ✅ |

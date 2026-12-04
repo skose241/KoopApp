@@ -376,6 +376,177 @@
         ]
       }
     },
+    "/api/prices/{id}/cancel": {
+      "post": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Yanlış girilen fiyatı gerekçeyle iptal et (satır silinmez; hesaplarda kullanılmaz). Gerekçe zorunlu.",
+        "operationId": "CancelPrice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPriceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/prices/import/preview": {
+      "post": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Fiyat Excel'i önizleme: hiçbir şey yazmaz; satır satır Create/Unchanged/Error, 'yeni ürün oluşturulacak' bayrağı, hata/uyarılar.",
+        "operationId": "PreviewPriceImport",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceImportReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/prices/import": {
+      "post": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Fiyat Excel'ini uygula. Tek satırda bile hata varsa hiçbir şey yazılmaz (200 + applied=false). Tekrar yüklenebilir: aynı değer atlanır, farklı değer hata.",
+        "operationId": "ImportPrices",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceImportReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
     "/api/me/permissions": {
       "get": {
         "tags": [
@@ -1407,6 +1578,1270 @@
           }
         ]
       }
+    },
+    "/api/products": {
+      "get": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Ürün listesi + bugün geçerli fiyat. Pasif ürünler yalnızca fiyat girme izni olana (includeInactive=true) gösterilir.",
+        "operationId": "ListProducts",
+        "parameters": [
+          {
+            "name": "includeInactive",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/ProductDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Ürün ekle. Birim kategoriden türetilir; süt ürünü eklenemez (sistemde tek ve sabit).",
+        "operationId": "CreateProduct",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateProductRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/products/{id}/prices": {
+      "get": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Ürünün fiyat geçmişi (yeniden eskiye). İptal gerekçesi ve işlemi yapan kişi yalnızca fiyat girme izni olana gelir.",
+        "operationId": "ListProductPrices",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "includeCancelled",
+            "in": "query",
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PriceDto"
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Fiyat ekle (yeni satır; üzerine yazılmaz). İleri tarih serbest. Aynı ürün+tarih için geçerli fiyat varsa 409 price_exists.",
+        "operationId": "AddPrice",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddPriceRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/products/{id}/prices/at": {
+      "get": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Belirli tarihte geçerli fiyat (date verilmezse bugün). Fiyat tanımlı değilse unitPrice null döner.",
+        "operationId": "GetPriceAt",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceAtDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/products/{id}/price-history": {
+      "get": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Grafik için tarih aralıklı fiyat serisi (aralık başındaki geçerli fiyat dahil; iptal edilenler hariç).",
+        "operationId": "GetPriceHistory",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PriceHistoryDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/products/{id}": {
+      "put": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Ürün adı, firması ve aktif/pasif durumunu düzenle (kod, kategori, birim değişmez). Süt pasifleştirilemez.",
+        "operationId": "UpdateProduct",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateProductRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProductDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/suppliers": {
+      "get": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Firma/sözleşme listesi.",
+        "operationId": "ListSuppliers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SupplierDto"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "post": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Firma/sözleşme ekle.",
+        "operationId": "CreateSupplier",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSupplierRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/suppliers/{id}": {
+      "put": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Firma/sözleşme düzenle.",
+        "operationId": "UpdateSupplier",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSupplierRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SupplierDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      },
+      "delete": {
+        "tags": [
+          "Pricing"
+        ],
+        "summary": "Firmayı sil (hiçbir ürüne bağlı değilse; aksi halde 409 supplier_in_use).",
+        "operationId": "DeleteSupplier",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/milk/shift-sheet": {
+      "get": {
+        "tags": [
+          "Milk"
+        ],
+        "summary": "Vardiya tablosu: tarih + vardiya için AKTİF üyeler (ad, üye kodu; TC/telefon yok) ve varsa mevcut kayıtları.",
+        "operationId": "GetShiftSheet",
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "shift",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/MilkShift"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShiftSheetDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/milk/records/batch": {
+      "post": {
+        "tags": [
+          "Milk"
+        ],
+        "summary": "Toplu süt kaydı (vardiya tablosu / mobil eşitleme). SATIR BAZLI sonuç döner: geçerli satırlar kaydedilir, hatalı satırlar nedeniyle reddedilir; aynı clientRecordId tekrar gelirse yeniden yazılmaz, ilk sonuç döner (alreadySaved). İstek geçerliyse her zaman 200.",
+        "operationId": "SaveMilkBatch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMilkBatchRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SaveMilkBatchResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/milk/records/{id}": {
+      "put": {
+        "tags": [
+          "Milk"
+        ],
+        "summary": "Süt kaydını düzelt (miktar/not; gerekçe zorunlu). Çalışan yalnızca kendi girdiği ve girildiği gün içindeki kaydı; Muhasebe her kaydı. Eski/yeni değer audit'e yazılır.",
+        "operationId": "CorrectMilkRecord",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CorrectMilkRecordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilkRecordDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/milk/records/{id}/delete": {
+      "post": {
+        "tags": [
+          "Milk"
+        ],
+        "summary": "Süt kaydını sil (gerekçe zorunlu; yumuşak silme, geçmişte audit'te kalır). Yetki kuralı düzeltmeyle aynıdır.",
+        "operationId": "DeleteMilkRecord",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeleteMilkRecordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/milk/records": {
+      "get": {
+        "tags": [
+          "Milk"
+        ],
+        "summary": "Süt kayıtları listesi (tarih aralığı, üye, vardiya filtresi; sayfalı; filtreye uyan toplam kg dahil).",
+        "operationId": "ListMilkRecords",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "shift",
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/MilkShift"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 1
+            }
+          },
+          {
+            "name": "pageSize",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilkRecordPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/milk/daily": {
+      "get": {
+        "tags": [
+          "Milk"
+        ],
+        "summary": "Günlük toplamlar (kg + bilgi amaçlı brüt tutar). memberId verilmezse tüm üyelerin toplamı.",
+        "operationId": "GetMilkDaily",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilkDailyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/milk/monthly": {
+      "get": {
+        "tags": [
+          "Milk"
+        ],
+        "summary": "Bir üyenin aylık süt özeti ve RESMİ brüt kazancı (fiyat dönemlerine göre dökümlü; fiyatsız gün uyarısıyla). month = yyyy-MM.",
+        "operationId": "GetMilkMonthly",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "memberId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilkMonthlyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/milk/monthly-totals": {
+      "get": {
+        "tags": [
+          "Milk"
+        ],
+        "summary": "Ay için tüm üyelerin kg ve resmi brüt kazanç toplamları. month = yyyy-MM.",
+        "operationId": "GetMilkMonthlyTotals",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilkMonthlyTotalsDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/milk/import/preview": {
+      "post": {
+        "tags": [
+          "Milk"
+        ],
+        "summary": "Süt kayıtları Excel'i önizleme: hiçbir şey yazmaz; satır satır Create/Unchanged/Error. Bilinmeyen üye kodu hatadır.",
+        "operationId": "PreviewMilkImport",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilkImportReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/milk/import": {
+      "post": {
+        "tags": [
+          "Milk"
+        ],
+        "summary": "Süt kayıtları Excel'ini uygula. Tek satırda bile hata varsa hiçbir şey yazılmaz (200 + applied=false). Tekrar yüklenebilir: aynı miktar atlanır, farklı miktar hata.",
+        "operationId": "ImportMilk",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "required": [
+                  "file"
+                ],
+                "type": "object",
+                "properties": {
+                  "file": {
+                    "$ref": "#/components/schemas/IFormFile"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilkImportReport"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "409": {
+            "description": "Conflict"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/milk/me/daily": {
+      "get": {
+        "tags": [
+          "Milk"
+        ],
+        "summary": "Çiftçinin KENDİ günlük sütü (sabah/akşam) ve bilgi amaçlı günlük brüt tutarı.",
+        "operationId": "GetMyMilkDaily",
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilkDailyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
+    },
+    "/api/milk/me/monthly": {
+      "get": {
+        "tags": [
+          "Milk"
+        ],
+        "summary": "Çiftçinin KENDİ aylık sütü ve resmi brüt kazancı. month = yyyy-MM.",
+        "operationId": "GetMyMilkMonthly",
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MilkMonthlyDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "401": {
+            "description": "Unauthorized"
+          },
+          "403": {
+            "description": "Forbidden"
+          }
+        },
+        "security": [
+          {
+            "Bearer": [ ]
+          }
+        ]
+      }
     }
   },
   "components": {
@@ -1418,6 +2853,23 @@
           "PasswordResetRequired",
           null
         ]
+      },
+      "AddPriceRequest": {
+        "required": [
+          "effectiveFrom",
+          "unitPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          }
+        }
       },
       "AssignRoleRequest": {
         "required": [
@@ -1480,6 +2932,65 @@
           }
         }
       },
+      "CancelPriceRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
+          }
+        }
+      },
+      "CorrectMilkRecordRequest": {
+        "required": [
+          "quantityKg",
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "quantityKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "CreateProductRequest": {
+        "required": [
+          "code",
+          "name",
+          "category"
+        ],
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          }
+        }
+      },
       "CreateStaffAccountRequest": {
         "required": [
           "nationalId",
@@ -1521,6 +3032,17 @@
               "null",
               "string"
             ]
+          }
+        }
+      },
+      "DeleteMilkRecordRequest": {
+        "required": [
+          "reason"
+        ],
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string"
           }
         }
       },
@@ -1735,6 +3257,630 @@
             "format": "int32"
           }
         }
+      },
+      "MilkDailyDto": {
+        "required": [
+          "from",
+          "to",
+          "memberId",
+          "totalKg",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "memberId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "totalKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilkDailyRow"
+            }
+          }
+        }
+      },
+      "MilkDailyRow": {
+        "required": [
+          "date",
+          "morningKg",
+          "eveningKg",
+          "totalKg",
+          "memberCount",
+          "unitPrice",
+          "grossAmount",
+          "priceDefined"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "morningKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "eveningKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "totalKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "memberCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "grossAmount": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "priceDefined": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MilkEntryInput": {
+        "required": [
+          "clientRecordId",
+          "memberId",
+          "date",
+          "shift",
+          "quantityKg"
+        ],
+        "type": "object",
+        "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "shift": {
+            "$ref": "#/components/schemas/MilkShift"
+          },
+          "quantityKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MilkEntryResult": {
+        "required": [
+          "clientRecordId",
+          "memberId",
+          "date",
+          "shift",
+          "status",
+          "recordId",
+          "quantityKg",
+          "errorCode",
+          "message"
+        ],
+        "type": "object",
+        "properties": {
+          "clientRecordId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "shift": {
+            "$ref": "#/components/schemas/MilkShift"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MilkEntryStatus"
+          },
+          "recordId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "quantityKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "errorCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "message": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "MilkEntryStatus": {
+        "enum": [
+          "Saved",
+          "AlreadySaved",
+          "Rejected"
+        ]
+      },
+      "MilkImportReport": {
+        "required": [
+          "applied",
+          "summary",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/MilkImportSummary"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilkImportRowResult"
+            }
+          }
+        }
+      },
+      "MilkImportRowResult": {
+        "required": [
+          "rowNumber",
+          "memberCode",
+          "date",
+          "shift",
+          "quantityKg",
+          "status",
+          "errors",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "rowNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "memberCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "date": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "shift": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/MilkShift"
+              }
+            ]
+          },
+          "quantityKg": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "status": {
+            "$ref": "#/components/schemas/MilkImportRowStatus"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "MilkImportRowStatus": {
+        "enum": [
+          "Create",
+          "Unchanged",
+          "Error"
+        ]
+      },
+      "MilkImportSummary": {
+        "required": [
+          "totalRows",
+          "create",
+          "unchanged",
+          "error",
+          "warningCount",
+          "createKg"
+        ],
+        "type": "object",
+        "properties": {
+          "totalRows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "create": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warningCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "createKg": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "MilkMonthlyDto": {
+        "required": [
+          "month",
+          "memberId",
+          "totalKg",
+          "grossEarnings",
+          "pricedKg",
+          "unpricedKg",
+          "hasUnpricedMilk",
+          "warning",
+          "pricePeriods",
+          "unpricedDates",
+          "days"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "totalKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "grossEarnings": {
+            "type": "number",
+            "format": "double"
+          },
+          "pricedKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "unpricedKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "hasUnpricedMilk": {
+            "type": "boolean"
+          },
+          "warning": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "pricePeriods": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilkPricePeriodDto"
+            }
+          },
+          "unpricedDates": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          "days": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilkDailyRow"
+            }
+          }
+        }
+      },
+      "MilkMonthlyMemberRow": {
+        "required": [
+          "memberId",
+          "memberCode",
+          "fullName",
+          "totalKg",
+          "grossEarnings",
+          "hasUnpricedMilk"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberCode": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "totalKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "grossEarnings": {
+            "type": "number",
+            "format": "double"
+          },
+          "hasUnpricedMilk": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MilkMonthlyTotalsDto": {
+        "required": [
+          "month",
+          "totalKg",
+          "grossEarnings",
+          "hasUnpricedMilk",
+          "members"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "totalKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "grossEarnings": {
+            "type": "number",
+            "format": "double"
+          },
+          "hasUnpricedMilk": {
+            "type": "boolean"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilkMonthlyMemberRow"
+            }
+          }
+        }
+      },
+      "MilkPricePeriodDto": {
+        "required": [
+          "priceEffectiveFrom",
+          "unitPrice",
+          "kg",
+          "grossAmount",
+          "firstDay",
+          "lastDay"
+        ],
+        "type": "object",
+        "properties": {
+          "priceEffectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "kg": {
+            "type": "number",
+            "format": "double"
+          },
+          "grossAmount": {
+            "type": "number",
+            "format": "double"
+          },
+          "firstDay": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastDay": {
+            "type": "string",
+            "format": "date"
+          }
+        }
+      },
+      "MilkRecordDto": {
+        "required": [
+          "id",
+          "memberId",
+          "memberCode",
+          "memberName",
+          "date",
+          "shift",
+          "quantityKg",
+          "source",
+          "enteredByUserId",
+          "enteredByName",
+          "note",
+          "createdAtUtc",
+          "updatedAtUtc",
+          "canEdit"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberCode": {
+            "type": "string"
+          },
+          "memberName": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "shift": {
+            "$ref": "#/components/schemas/MilkShift"
+          },
+          "quantityKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "source": {
+            "$ref": "#/components/schemas/MilkSource"
+          },
+          "enteredByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "enteredByName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "canEdit": {
+            "type": "boolean"
+          }
+        }
+      },
+      "MilkRecordPage": {
+        "required": [
+          "items",
+          "page",
+          "pageSize",
+          "totalCount",
+          "totalKg"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilkRecordDto"
+            }
+          },
+          "page": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "pageSize": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalCount": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "totalKg": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "MilkShift": {
+        "enum": [
+          "Morning",
+          "Evening"
+        ]
+      },
+      "MilkSource": {
+        "enum": [
+          "Employee",
+          "Device",
+          "Excel"
+        ]
       },
       "MyPermissionsResponse": {
         "required": [
@@ -2009,6 +4155,391 @@
           }
         }
       },
+      "PriceAtDto": {
+        "required": [
+          "date",
+          "unitPrice",
+          "effectiveFrom"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "unitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "effectiveFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "PriceDto": {
+        "required": [
+          "id",
+          "productId",
+          "effectiveFrom",
+          "validUntil",
+          "unitPrice",
+          "source",
+          "isCancelled",
+          "cancelledAtUtc",
+          "cancelReason",
+          "createdByUserId",
+          "cancelledByUserId",
+          "createdAtUtc"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "validUntil": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          },
+          "source": {
+            "type": "string"
+          },
+          "isCancelled": {
+            "type": "boolean"
+          },
+          "cancelledAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date-time"
+          },
+          "cancelReason": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "cancelledByUserId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          }
+        }
+      },
+      "PriceHistoryDto": {
+        "required": [
+          "productId",
+          "productName",
+          "unit",
+          "from",
+          "to",
+          "points"
+        ],
+        "type": "object",
+        "properties": {
+          "productId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "productName": {
+            "type": "string"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/ProductUnit"
+          },
+          "from": {
+            "type": "string",
+            "format": "date"
+          },
+          "to": {
+            "type": "string",
+            "format": "date"
+          },
+          "points": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceHistoryPoint"
+            }
+          }
+        }
+      },
+      "PriceHistoryPoint": {
+        "required": [
+          "effectiveFrom",
+          "unitPrice"
+        ],
+        "type": "object",
+        "properties": {
+          "effectiveFrom": {
+            "type": "string",
+            "format": "date"
+          },
+          "unitPrice": {
+            "type": "number",
+            "format": "double"
+          }
+        }
+      },
+      "PriceImportReport": {
+        "required": [
+          "applied",
+          "summary",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "applied": {
+            "type": "boolean"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/PriceImportSummary"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PriceImportRowResult"
+            }
+          }
+        }
+      },
+      "PriceImportRowResult": {
+        "required": [
+          "rowNumber",
+          "section",
+          "productName",
+          "productCode",
+          "effectiveFrom",
+          "unitPrice",
+          "status",
+          "newProduct",
+          "newSupplier",
+          "errors",
+          "warnings"
+        ],
+        "type": "object",
+        "properties": {
+          "rowNumber": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "section": {
+            "type": "string"
+          },
+          "productName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "productCode": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "effectiveFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "unitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "status": {
+            "$ref": "#/components/schemas/PriceImportRowStatus"
+          },
+          "newProduct": {
+            "type": "boolean"
+          },
+          "newSupplier": {
+            "type": "boolean"
+          },
+          "errors": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "warnings": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "PriceImportRowStatus": {
+        "enum": [
+          "Create",
+          "Unchanged",
+          "Error"
+        ]
+      },
+      "PriceImportSummary": {
+        "required": [
+          "totalRows",
+          "create",
+          "unchanged",
+          "error",
+          "newProducts",
+          "newSuppliers",
+          "warningCount"
+        ],
+        "type": "object",
+        "properties": {
+          "totalRows": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "create": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "unchanged": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "error": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "newProducts": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "newSuppliers": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "warningCount": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "ProductCategory": {
+        "enum": [
+          "Milk",
+          "Feed",
+          "Fertilizer",
+          "Medicine",
+          "Water",
+          "Machine"
+        ]
+      },
+      "ProductDto": {
+        "required": [
+          "id",
+          "code",
+          "name",
+          "category",
+          "unit",
+          "supplierId",
+          "supplierName",
+          "isActive",
+          "currentUnitPrice",
+          "currentPriceEffectiveFrom"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "category": {
+            "$ref": "#/components/schemas/ProductCategory"
+          },
+          "unit": {
+            "$ref": "#/components/schemas/ProductUnit"
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
+          },
+          "supplierName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "currentUnitPrice": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "currentPriceEffectiveFrom": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          }
+        }
+      },
+      "ProductUnit": {
+        "enum": [
+          "Kg",
+          "Bag",
+          "Piece",
+          "Hour"
+        ]
+      },
       "ProposalStatus": {
         "enum": [
           "Pending",
@@ -2177,6 +4708,96 @@
           }
         }
       },
+      "SaveMilkBatchRequest": {
+        "required": [
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilkEntryInput"
+            }
+          }
+        }
+      },
+      "SaveMilkBatchResult": {
+        "required": [
+          "summary",
+          "results"
+        ],
+        "type": "object",
+        "properties": {
+          "summary": {
+            "$ref": "#/components/schemas/SaveMilkBatchSummary"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilkEntryResult"
+            }
+          }
+        }
+      },
+      "SaveMilkBatchSummary": {
+        "required": [
+          "total",
+          "saved",
+          "alreadySaved",
+          "rejected"
+        ],
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "saved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "alreadySaved": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rejected": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "SaveSupplierRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "contractStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "contractEnd": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
       "SetPasswordRequest": {
         "required": [
           "passwordSetupToken",
@@ -2189,6 +4810,92 @@
           },
           "newPassword": {
             "type": "string"
+          }
+        }
+      },
+      "ShiftSheetDto": {
+        "required": [
+          "date",
+          "shift",
+          "canEnter",
+          "rows"
+        ],
+        "type": "object",
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date"
+          },
+          "shift": {
+            "$ref": "#/components/schemas/MilkShift"
+          },
+          "canEnter": {
+            "type": "boolean"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ShiftSheetRow"
+            }
+          }
+        }
+      },
+      "ShiftSheetRecord": {
+        "required": [
+          "id",
+          "quantityKg",
+          "note",
+          "canEdit"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantityKg": {
+            "type": "number",
+            "format": "double"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "canEdit": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ShiftSheetRow": {
+        "required": [
+          "memberId",
+          "memberCode",
+          "fullName",
+          "record"
+        ],
+        "type": "object",
+        "properties": {
+          "memberId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "memberCode": {
+            "type": "string"
+          },
+          "fullName": {
+            "type": "string"
+          },
+          "record": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/ShiftSheetRecord"
+              }
+            ]
           }
         }
       },
@@ -2215,6 +4922,45 @@
         "properties": {
           "newPhoneNumber": {
             "type": "string"
+          }
+        }
+      },
+      "SupplierDto": {
+        "required": [
+          "id",
+          "name",
+          "contractStart",
+          "contractEnd",
+          "note"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "contractStart": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "contractEnd": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "note": {
+            "type": [
+              "null",
+              "string"
+            ]
           }
         }
       },
@@ -2252,6 +4998,28 @@
               "string"
             ],
             "format": "date-time"
+          }
+        }
+      },
+      "UpdateProductRequest": {
+        "required": [
+          "name",
+          "isActive"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "supplierId": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "uuid"
           }
         }
       },
@@ -2409,6 +5177,9 @@
       "name": "Permissions"
     },
     {
+      "name": "Pricing"
+    },
+    {
       "name": "Me"
     },
     {
@@ -2419,6 +5190,9 @@
     },
     {
       "name": "RoleProposals"
+    },
+    {
+      "name": "Milk"
     }
   ]
 }

@@ -45,7 +45,7 @@ public static class PermissionCatalog
         P(Permissions.MembersRecordsViewBasic, "Üyelerin yalnızca temel bilgisini (ad, üye no) görme; TC ve telefon görünmez", GroupMembers, false, C),
         P(Permissions.MembersRecordsManage, "Üye ekleme ve düzenleme", GroupMembers, false, A, Ad),
         // Açılış bakiyesi (mali veri) içerdiği için MALİ (belge dipnot 5).
-        P(Permissions.MembersRecordsImport, "Excel'den üye içe aktarma", GroupMembers, true, A),
+        P(Permissions.MembersRecordsImport, "Excel'den içe aktarma (üye listesi, fiyat geçmişi, geçmiş süt kayıtları)", GroupMembers, true, A),
         P(Permissions.MembersRecordsDeactivate, "Üyeyi pasifleştirme", GroupMembers, false, B, Ad),
         P(Permissions.MembersPhoneChange, "Kişinin telefon numarasını değiştirme (yeni telefona SMS doğrulaması; aktif hesapta 72 saat PIN sıfırlama beklemesi)", GroupMembers, false, E, A),
         P(Permissions.UsersRolesManage, "Kullanıcı ve rol yönetimi (personel hesabı açma, rol atama/kaldırma, mali rol önerme)", GroupMembers, false, Ad),
@@ -55,12 +55,12 @@ public static class PermissionCatalog
         P(Permissions.MilkRecordsViewOwn, "Kendi süt kayıtlarını görüntüleme", GroupMilk, false, F),
         P(Permissions.MilkRecordsViewAll, "Tüm süt kayıtlarını görüntüleme", GroupMilk, true, E, A, B),
         P(Permissions.MilkRecordsCreate, "Günlük süt kaydı girme", GroupMilk, true, E),
-        P(Permissions.MilkRecordsEditOwnSameDay, "Kendi girdiği süt kaydını aynı gün içinde düzeltme", GroupMilk, true, E),
-        P(Permissions.MilkRecordsEditAny, "Herhangi bir süt kaydını düzeltme (kilitli olmayan aylarda)", GroupMilk, true, A),
+        P(Permissions.MilkRecordsEditOwnSameDay, "Kendi girdiği süt kaydını aynı gün içinde düzeltme veya silme", GroupMilk, true, E),
+        P(Permissions.MilkRecordsEditAny, "Herhangi bir süt kaydını ekleme (geçmiş tarihli dahil), düzeltme veya silme (kilitli olmayan aylarda)", GroupMilk, true, A),
 
         // --- Sözleşme, fiyat ve hizmet dönemleri ---
         P(Permissions.PricesCurrentView, "Güncel fiyatları ve fiyat geçmişini görme", GroupPrices, false, F, E, C, A, B, Ad),
-        P(Permissions.ContractsPricesManage, "Sözleşme ve fiyat girme", GroupPrices, true, A),
+        P(Permissions.ContractsPricesManage, "Ürün, sözleşme/firma ve fiyat girme; yanlış fiyatı gerekçeyle iptal etme", GroupPrices, true, A),
         P(Permissions.ServicesPeriodsManage, "Hizmet dönemlerini ve su/makine kurallarını tanımlama", GroupPrices, false, B),
 
         // --- Talepler ---

@@ -156,6 +156,102 @@ export const ListPermissionsResponseItem = zod.object({
 });
 export const ListPermissionsResponse = zod.array(ListPermissionsResponseItem);
 
+/**
+ * @summary Yanlış girilen fiyatı gerekçeyle iptal et (satır silinmez; hesaplarda kullanılmaz). Gerekçe zorunlu.
+ */
+export const CancelPriceParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const CancelPriceBody = zod.object({
+  reason: zod.string(),
+});
+
+export const CancelPriceResponse = zod.object({
+  id: zod.uuid(),
+  productId: zod.uuid(),
+  effectiveFrom: zod.iso.date(),
+  validUntil: zod.iso.date().nullable(),
+  unitPrice: zod.number(),
+  source: zod.string(),
+  isCancelled: zod.boolean(),
+  cancelledAtUtc: zod.iso.datetime({ offset: true }).nullable(),
+  cancelReason: zod.string().nullable(),
+  createdByUserId: zod.uuid().nullable(),
+  cancelledByUserId: zod.uuid().nullable(),
+  createdAtUtc: zod.iso.datetime({ offset: true }),
+});
+
+/**
+ * @summary Fiyat Excel'i önizleme: hiçbir şey yazmaz; satır satır Create/Unchanged/Error, 'yeni ürün oluşturulacak' bayrağı, hata/uyarılar.
+ */
+export const PreviewPriceImportBody = zod.object({
+  file: zod.instanceof(Blob),
+});
+
+export const PreviewPriceImportResponse = zod.object({
+  applied: zod.boolean(),
+  summary: zod.object({
+    totalRows: zod.int(),
+    create: zod.int(),
+    unchanged: zod.int(),
+    error: zod.int(),
+    newProducts: zod.int(),
+    newSuppliers: zod.int(),
+    warningCount: zod.int(),
+  }),
+  rows: zod.array(
+    zod.object({
+      rowNumber: zod.int(),
+      section: zod.string(),
+      productName: zod.string().nullable(),
+      productCode: zod.string().nullable(),
+      effectiveFrom: zod.iso.date().nullable(),
+      unitPrice: zod.number().nullable(),
+      status: zod.enum(['Create', 'Unchanged', 'Error']),
+      newProduct: zod.boolean(),
+      newSupplier: zod.boolean(),
+      errors: zod.array(zod.string()),
+      warnings: zod.array(zod.string()),
+    }),
+  ),
+});
+
+/**
+ * @summary Fiyat Excel'ini uygula. Tek satırda bile hata varsa hiçbir şey yazılmaz (200 + applied=false). Tekrar yüklenebilir: aynı değer atlanır, farklı değer hata.
+ */
+export const ImportPricesBody = zod.object({
+  file: zod.instanceof(Blob),
+});
+
+export const ImportPricesResponse = zod.object({
+  applied: zod.boolean(),
+  summary: zod.object({
+    totalRows: zod.int(),
+    create: zod.int(),
+    unchanged: zod.int(),
+    error: zod.int(),
+    newProducts: zod.int(),
+    newSuppliers: zod.int(),
+    warningCount: zod.int(),
+  }),
+  rows: zod.array(
+    zod.object({
+      rowNumber: zod.int(),
+      section: zod.string(),
+      productName: zod.string().nullable(),
+      productCode: zod.string().nullable(),
+      effectiveFrom: zod.iso.date().nullable(),
+      unitPrice: zod.number().nullable(),
+      status: zod.enum(['Create', 'Unchanged', 'Error']),
+      newProduct: zod.boolean(),
+      newSupplier: zod.boolean(),
+      errors: zod.array(zod.string()),
+      warnings: zod.array(zod.string()),
+    }),
+  ),
+});
+
 export const GetMyPermissionsResponse = zod.object({
   userId: zod.uuid(),
   permissions: zod.array(zod.string()),
@@ -611,3 +707,644 @@ export const WithdrawRoleProposalParams = zod.object({
 });
 
 export const WithdrawRoleProposalResponse = zod.void();
+
+/**
+ * @summary Ürün listesi + bugün geçerli fiyat. Pasif ürünler yalnızca fiyat girme izni olana (includeInactive=true) gösterilir.
+ */
+export const listProductsQueryIncludeInactiveDefault = false;
+
+export const ListProductsQueryParams = zod.object({
+  includeInactive: zod
+    .boolean()
+    .default(listProductsQueryIncludeInactiveDefault),
+});
+
+export const ListProductsResponseItem = zod.object({
+  id: zod.uuid(),
+  code: zod.string(),
+  name: zod.string(),
+  category: zod.enum([
+    'Milk',
+    'Feed',
+    'Fertilizer',
+    'Medicine',
+    'Water',
+    'Machine',
+  ]),
+  unit: zod.enum(['Kg', 'Bag', 'Piece', 'Hour']),
+  supplierId: zod.uuid().nullable(),
+  supplierName: zod.string().nullable(),
+  isActive: zod.boolean(),
+  currentUnitPrice: zod.number().nullable(),
+  currentPriceEffectiveFrom: zod.iso.date().nullable(),
+});
+export const ListProductsResponse = zod.array(ListProductsResponseItem);
+
+/**
+ * @summary Ürün ekle. Birim kategoriden türetilir; süt ürünü eklenemez (sistemde tek ve sabit).
+ */
+export const CreateProductBody = zod.object({
+  code: zod.string(),
+  name: zod.string(),
+  category: zod.enum([
+    'Milk',
+    'Feed',
+    'Fertilizer',
+    'Medicine',
+    'Water',
+    'Machine',
+  ]),
+  supplierId: zod.uuid().nullish(),
+});
+
+export const CreateProductResponse = zod.object({
+  id: zod.uuid(),
+  code: zod.string(),
+  name: zod.string(),
+  category: zod.enum([
+    'Milk',
+    'Feed',
+    'Fertilizer',
+    'Medicine',
+    'Water',
+    'Machine',
+  ]),
+  unit: zod.enum(['Kg', 'Bag', 'Piece', 'Hour']),
+  supplierId: zod.uuid().nullable(),
+  supplierName: zod.string().nullable(),
+  isActive: zod.boolean(),
+  currentUnitPrice: zod.number().nullable(),
+  currentPriceEffectiveFrom: zod.iso.date().nullable(),
+});
+
+/**
+ * @summary Ürünün fiyat geçmişi (yeniden eskiye). İptal gerekçesi ve işlemi yapan kişi yalnızca fiyat girme izni olana gelir.
+ */
+export const ListProductPricesParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const listProductPricesQueryIncludeCancelledDefault = false;
+
+export const ListProductPricesQueryParams = zod.object({
+  includeCancelled: zod
+    .boolean()
+    .default(listProductPricesQueryIncludeCancelledDefault),
+});
+
+export const ListProductPricesResponseItem = zod.object({
+  id: zod.uuid(),
+  productId: zod.uuid(),
+  effectiveFrom: zod.iso.date(),
+  validUntil: zod.iso.date().nullable(),
+  unitPrice: zod.number(),
+  source: zod.string(),
+  isCancelled: zod.boolean(),
+  cancelledAtUtc: zod.iso.datetime({ offset: true }).nullable(),
+  cancelReason: zod.string().nullable(),
+  createdByUserId: zod.uuid().nullable(),
+  cancelledByUserId: zod.uuid().nullable(),
+  createdAtUtc: zod.iso.datetime({ offset: true }),
+});
+export const ListProductPricesResponse = zod.array(
+  ListProductPricesResponseItem,
+);
+
+/**
+ * @summary Fiyat ekle (yeni satır; üzerine yazılmaz). İleri tarih serbest. Aynı ürün+tarih için geçerli fiyat varsa 409 price_exists.
+ */
+export const AddPriceParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const AddPriceBody = zod.object({
+  effectiveFrom: zod.iso.date(),
+  unitPrice: zod.number(),
+});
+
+export const AddPriceResponse = zod.object({
+  id: zod.uuid(),
+  productId: zod.uuid(),
+  effectiveFrom: zod.iso.date(),
+  validUntil: zod.iso.date().nullable(),
+  unitPrice: zod.number(),
+  source: zod.string(),
+  isCancelled: zod.boolean(),
+  cancelledAtUtc: zod.iso.datetime({ offset: true }).nullable(),
+  cancelReason: zod.string().nullable(),
+  createdByUserId: zod.uuid().nullable(),
+  cancelledByUserId: zod.uuid().nullable(),
+  createdAtUtc: zod.iso.datetime({ offset: true }),
+});
+
+/**
+ * @summary Belirli tarihte geçerli fiyat (date verilmezse bugün). Fiyat tanımlı değilse unitPrice null döner.
+ */
+export const GetPriceAtParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const GetPriceAtQueryParams = zod.object({
+  date: zod.iso.date().optional(),
+});
+
+export const GetPriceAtResponse = zod.object({
+  date: zod.iso.date(),
+  unitPrice: zod.number().nullable(),
+  effectiveFrom: zod.iso.date().nullable(),
+});
+
+/**
+ * @summary Grafik için tarih aralıklı fiyat serisi (aralık başındaki geçerli fiyat dahil; iptal edilenler hariç).
+ */
+export const GetPriceHistoryParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const GetPriceHistoryQueryParams = zod.object({
+  from: zod.iso.date(),
+  to: zod.iso.date(),
+});
+
+export const GetPriceHistoryResponse = zod.object({
+  productId: zod.uuid(),
+  productName: zod.string(),
+  unit: zod.enum(['Kg', 'Bag', 'Piece', 'Hour']),
+  from: zod.iso.date(),
+  to: zod.iso.date(),
+  points: zod.array(
+    zod.object({
+      effectiveFrom: zod.iso.date(),
+      unitPrice: zod.number(),
+    }),
+  ),
+});
+
+/**
+ * @summary Ürün adı, firması ve aktif/pasif durumunu düzenle (kod, kategori, birim değişmez). Süt pasifleştirilemez.
+ */
+export const UpdateProductParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const UpdateProductBody = zod.object({
+  name: zod.string(),
+  isActive: zod.boolean(),
+  supplierId: zod.uuid().nullish(),
+});
+
+export const UpdateProductResponse = zod.object({
+  id: zod.uuid(),
+  code: zod.string(),
+  name: zod.string(),
+  category: zod.enum([
+    'Milk',
+    'Feed',
+    'Fertilizer',
+    'Medicine',
+    'Water',
+    'Machine',
+  ]),
+  unit: zod.enum(['Kg', 'Bag', 'Piece', 'Hour']),
+  supplierId: zod.uuid().nullable(),
+  supplierName: zod.string().nullable(),
+  isActive: zod.boolean(),
+  currentUnitPrice: zod.number().nullable(),
+  currentPriceEffectiveFrom: zod.iso.date().nullable(),
+});
+
+/**
+ * @summary Firma/sözleşme listesi.
+ */
+export const ListSuppliersResponseItem = zod.object({
+  id: zod.uuid(),
+  name: zod.string(),
+  contractStart: zod.iso.date().nullable(),
+  contractEnd: zod.iso.date().nullable(),
+  note: zod.string().nullable(),
+});
+export const ListSuppliersResponse = zod.array(ListSuppliersResponseItem);
+
+/**
+ * @summary Firma/sözleşme ekle.
+ */
+export const CreateSupplierBody = zod.object({
+  name: zod.string(),
+  contractStart: zod.iso.date().nullish(),
+  contractEnd: zod.iso.date().nullish(),
+  note: zod.string().nullish(),
+});
+
+export const CreateSupplierResponse = zod.object({
+  id: zod.uuid(),
+  name: zod.string(),
+  contractStart: zod.iso.date().nullable(),
+  contractEnd: zod.iso.date().nullable(),
+  note: zod.string().nullable(),
+});
+
+/**
+ * @summary Firma/sözleşme düzenle.
+ */
+export const UpdateSupplierParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const UpdateSupplierBody = zod.object({
+  name: zod.string(),
+  contractStart: zod.iso.date().nullish(),
+  contractEnd: zod.iso.date().nullish(),
+  note: zod.string().nullish(),
+});
+
+export const UpdateSupplierResponse = zod.object({
+  id: zod.uuid(),
+  name: zod.string(),
+  contractStart: zod.iso.date().nullable(),
+  contractEnd: zod.iso.date().nullable(),
+  note: zod.string().nullable(),
+});
+
+/**
+ * @summary Firmayı sil (hiçbir ürüne bağlı değilse; aksi halde 409 supplier_in_use).
+ */
+export const DeleteSupplierParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const DeleteSupplierResponse = zod.void();
+
+/**
+ * @summary Vardiya tablosu: tarih + vardiya için AKTİF üyeler (ad, üye kodu; TC/telefon yok) ve varsa mevcut kayıtları.
+ */
+export const GetShiftSheetQueryParams = zod.object({
+  date: zod.iso.date(),
+  shift: zod.enum(['Morning', 'Evening']),
+});
+
+export const GetShiftSheetResponse = zod.object({
+  date: zod.iso.date(),
+  shift: zod.enum(['Morning', 'Evening']),
+  canEnter: zod.boolean(),
+  rows: zod.array(
+    zod.object({
+      memberId: zod.uuid(),
+      memberCode: zod.string(),
+      fullName: zod.string(),
+      record: zod.union([
+        zod.null(),
+        zod.object({
+          id: zod.uuid(),
+          quantityKg: zod.number(),
+          note: zod.string().nullable(),
+          canEdit: zod.boolean(),
+        }),
+      ]),
+    }),
+  ),
+});
+
+/**
+ * @summary Toplu süt kaydı (vardiya tablosu / mobil eşitleme). SATIR BAZLI sonuç döner: geçerli satırlar kaydedilir, hatalı satırlar nedeniyle reddedilir; aynı clientRecordId tekrar gelirse yeniden yazılmaz, ilk sonuç döner (alreadySaved). İstek geçerliyse her zaman 200.
+ */
+export const SaveMilkBatchBody = zod.object({
+  entries: zod.array(
+    zod.object({
+      clientRecordId: zod.uuid(),
+      memberId: zod.uuid(),
+      date: zod.iso.date(),
+      shift: zod.enum(['Morning', 'Evening']),
+      quantityKg: zod.number(),
+      note: zod.string().nullish(),
+    }),
+  ),
+});
+
+export const SaveMilkBatchResponse = zod.object({
+  summary: zod.object({
+    total: zod.int(),
+    saved: zod.int(),
+    alreadySaved: zod.int(),
+    rejected: zod.int(),
+  }),
+  results: zod.array(
+    zod.object({
+      clientRecordId: zod.uuid(),
+      memberId: zod.uuid(),
+      date: zod.iso.date(),
+      shift: zod.enum(['Morning', 'Evening']),
+      status: zod.enum(['Saved', 'AlreadySaved', 'Rejected']),
+      recordId: zod.uuid().nullable(),
+      quantityKg: zod.number().nullable(),
+      errorCode: zod.string().nullable(),
+      message: zod.string().nullable(),
+    }),
+  ),
+});
+
+/**
+ * @summary Süt kaydını düzelt (miktar/not; gerekçe zorunlu). Çalışan yalnızca kendi girdiği ve girildiği gün içindeki kaydı; Muhasebe her kaydı. Eski/yeni değer audit'e yazılır.
+ */
+export const CorrectMilkRecordParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const CorrectMilkRecordBody = zod.object({
+  quantityKg: zod.number(),
+  reason: zod.string(),
+  note: zod.string().nullish(),
+});
+
+export const CorrectMilkRecordResponse = zod.object({
+  id: zod.uuid(),
+  memberId: zod.uuid(),
+  memberCode: zod.string(),
+  memberName: zod.string(),
+  date: zod.iso.date(),
+  shift: zod.enum(['Morning', 'Evening']),
+  quantityKg: zod.number(),
+  source: zod.enum(['Employee', 'Device', 'Excel']),
+  enteredByUserId: zod.uuid().nullable(),
+  enteredByName: zod.string().nullable(),
+  note: zod.string().nullable(),
+  createdAtUtc: zod.iso.datetime({ offset: true }),
+  updatedAtUtc: zod.iso.datetime({ offset: true }).nullable(),
+  canEdit: zod.boolean(),
+});
+
+/**
+ * @summary Süt kaydını sil (gerekçe zorunlu; yumuşak silme, geçmişte audit'te kalır). Yetki kuralı düzeltmeyle aynıdır.
+ */
+export const DeleteMilkRecordParams = zod.object({
+  id: zod.uuid(),
+});
+
+export const DeleteMilkRecordBody = zod.object({
+  reason: zod.string(),
+});
+
+export const DeleteMilkRecordResponse = zod.void();
+
+/**
+ * @summary Süt kayıtları listesi (tarih aralığı, üye, vardiya filtresi; sayfalı; filtreye uyan toplam kg dahil).
+ */
+export const listMilkRecordsQueryPageDefault = 1;
+export const listMilkRecordsQueryPageSizeDefault = 50;
+
+export const ListMilkRecordsQueryParams = zod.object({
+  from: zod.iso.date(),
+  to: zod.iso.date(),
+  memberId: zod.uuid().optional(),
+  shift: zod.enum(['Morning', 'Evening']).optional(),
+  page: zod.int().default(listMilkRecordsQueryPageDefault),
+  pageSize: zod.int().default(listMilkRecordsQueryPageSizeDefault),
+});
+
+export const ListMilkRecordsResponse = zod.object({
+  items: zod.array(
+    zod.object({
+      id: zod.uuid(),
+      memberId: zod.uuid(),
+      memberCode: zod.string(),
+      memberName: zod.string(),
+      date: zod.iso.date(),
+      shift: zod.enum(['Morning', 'Evening']),
+      quantityKg: zod.number(),
+      source: zod.enum(['Employee', 'Device', 'Excel']),
+      enteredByUserId: zod.uuid().nullable(),
+      enteredByName: zod.string().nullable(),
+      note: zod.string().nullable(),
+      createdAtUtc: zod.iso.datetime({ offset: true }),
+      updatedAtUtc: zod.iso.datetime({ offset: true }).nullable(),
+      canEdit: zod.boolean(),
+    }),
+  ),
+  page: zod.int(),
+  pageSize: zod.int(),
+  totalCount: zod.int(),
+  totalKg: zod.number(),
+});
+
+/**
+ * @summary Günlük toplamlar (kg + bilgi amaçlı brüt tutar). memberId verilmezse tüm üyelerin toplamı.
+ */
+export const GetMilkDailyQueryParams = zod.object({
+  from: zod.iso.date(),
+  to: zod.iso.date(),
+  memberId: zod.uuid().optional(),
+});
+
+export const GetMilkDailyResponse = zod.object({
+  from: zod.iso.date(),
+  to: zod.iso.date(),
+  memberId: zod.uuid().nullable(),
+  totalKg: zod.number(),
+  days: zod.array(
+    zod.object({
+      date: zod.iso.date(),
+      morningKg: zod.number(),
+      eveningKg: zod.number(),
+      totalKg: zod.number(),
+      memberCount: zod.int(),
+      unitPrice: zod.number().nullable(),
+      grossAmount: zod.number().nullable(),
+      priceDefined: zod.boolean(),
+    }),
+  ),
+});
+
+/**
+ * @summary Bir üyenin aylık süt özeti ve RESMİ brüt kazancı (fiyat dönemlerine göre dökümlü; fiyatsız gün uyarısıyla). month = yyyy-MM.
+ */
+export const GetMilkMonthlyQueryParams = zod.object({
+  month: zod.string(),
+  memberId: zod.uuid(),
+});
+
+export const GetMilkMonthlyResponse = zod.object({
+  month: zod.string(),
+  memberId: zod.uuid(),
+  totalKg: zod.number(),
+  grossEarnings: zod.number(),
+  pricedKg: zod.number(),
+  unpricedKg: zod.number(),
+  hasUnpricedMilk: zod.boolean(),
+  warning: zod.string().nullable(),
+  pricePeriods: zod.array(
+    zod.object({
+      priceEffectiveFrom: zod.iso.date(),
+      unitPrice: zod.number(),
+      kg: zod.number(),
+      grossAmount: zod.number(),
+      firstDay: zod.iso.date(),
+      lastDay: zod.iso.date(),
+    }),
+  ),
+  unpricedDates: zod.array(zod.iso.date()),
+  days: zod.array(
+    zod.object({
+      date: zod.iso.date(),
+      morningKg: zod.number(),
+      eveningKg: zod.number(),
+      totalKg: zod.number(),
+      memberCount: zod.int(),
+      unitPrice: zod.number().nullable(),
+      grossAmount: zod.number().nullable(),
+      priceDefined: zod.boolean(),
+    }),
+  ),
+});
+
+/**
+ * @summary Ay için tüm üyelerin kg ve resmi brüt kazanç toplamları. month = yyyy-MM.
+ */
+export const GetMilkMonthlyTotalsQueryParams = zod.object({
+  month: zod.string(),
+});
+
+export const GetMilkMonthlyTotalsResponse = zod.object({
+  month: zod.string(),
+  totalKg: zod.number(),
+  grossEarnings: zod.number(),
+  hasUnpricedMilk: zod.boolean(),
+  members: zod.array(
+    zod.object({
+      memberId: zod.uuid(),
+      memberCode: zod.string(),
+      fullName: zod.string(),
+      totalKg: zod.number(),
+      grossEarnings: zod.number(),
+      hasUnpricedMilk: zod.boolean(),
+    }),
+  ),
+});
+
+/**
+ * @summary Süt kayıtları Excel'i önizleme: hiçbir şey yazmaz; satır satır Create/Unchanged/Error. Bilinmeyen üye kodu hatadır.
+ */
+export const PreviewMilkImportBody = zod.object({
+  file: zod.instanceof(Blob),
+});
+
+export const PreviewMilkImportResponse = zod.object({
+  applied: zod.boolean(),
+  summary: zod.object({
+    totalRows: zod.int(),
+    create: zod.int(),
+    unchanged: zod.int(),
+    error: zod.int(),
+    warningCount: zod.int(),
+    createKg: zod.number(),
+  }),
+  rows: zod.array(
+    zod.object({
+      rowNumber: zod.int(),
+      memberCode: zod.string().nullable(),
+      date: zod.iso.date().nullable(),
+      shift: zod.union([zod.null(), zod.enum(['Morning', 'Evening'])]),
+      quantityKg: zod.number().nullable(),
+      status: zod.enum(['Create', 'Unchanged', 'Error']),
+      errors: zod.array(zod.string()),
+      warnings: zod.array(zod.string()),
+    }),
+  ),
+});
+
+/**
+ * @summary Süt kayıtları Excel'ini uygula. Tek satırda bile hata varsa hiçbir şey yazılmaz (200 + applied=false). Tekrar yüklenebilir: aynı miktar atlanır, farklı miktar hata.
+ */
+export const ImportMilkBody = zod.object({
+  file: zod.instanceof(Blob),
+});
+
+export const ImportMilkResponse = zod.object({
+  applied: zod.boolean(),
+  summary: zod.object({
+    totalRows: zod.int(),
+    create: zod.int(),
+    unchanged: zod.int(),
+    error: zod.int(),
+    warningCount: zod.int(),
+    createKg: zod.number(),
+  }),
+  rows: zod.array(
+    zod.object({
+      rowNumber: zod.int(),
+      memberCode: zod.string().nullable(),
+      date: zod.iso.date().nullable(),
+      shift: zod.union([zod.null(), zod.enum(['Morning', 'Evening'])]),
+      quantityKg: zod.number().nullable(),
+      status: zod.enum(['Create', 'Unchanged', 'Error']),
+      errors: zod.array(zod.string()),
+      warnings: zod.array(zod.string()),
+    }),
+  ),
+});
+
+/**
+ * @summary Çiftçinin KENDİ günlük sütü (sabah/akşam) ve bilgi amaçlı günlük brüt tutarı.
+ */
+export const GetMyMilkDailyQueryParams = zod.object({
+  from: zod.iso.date(),
+  to: zod.iso.date(),
+});
+
+export const GetMyMilkDailyResponse = zod.object({
+  from: zod.iso.date(),
+  to: zod.iso.date(),
+  memberId: zod.uuid().nullable(),
+  totalKg: zod.number(),
+  days: zod.array(
+    zod.object({
+      date: zod.iso.date(),
+      morningKg: zod.number(),
+      eveningKg: zod.number(),
+      totalKg: zod.number(),
+      memberCount: zod.int(),
+      unitPrice: zod.number().nullable(),
+      grossAmount: zod.number().nullable(),
+      priceDefined: zod.boolean(),
+    }),
+  ),
+});
+
+/**
+ * @summary Çiftçinin KENDİ aylık sütü ve resmi brüt kazancı. month = yyyy-MM.
+ */
+export const GetMyMilkMonthlyQueryParams = zod.object({
+  month: zod.string(),
+});
+
+export const GetMyMilkMonthlyResponse = zod.object({
+  month: zod.string(),
+  memberId: zod.uuid(),
+  totalKg: zod.number(),
+  grossEarnings: zod.number(),
+  pricedKg: zod.number(),
+  unpricedKg: zod.number(),
+  hasUnpricedMilk: zod.boolean(),
+  warning: zod.string().nullable(),
+  pricePeriods: zod.array(
+    zod.object({
+      priceEffectiveFrom: zod.iso.date(),
+      unitPrice: zod.number(),
+      kg: zod.number(),
+      grossAmount: zod.number(),
+      firstDay: zod.iso.date(),
+      lastDay: zod.iso.date(),
+    }),
+  ),
+  unpricedDates: zod.array(zod.iso.date()),
+  days: zod.array(
+    zod.object({
+      date: zod.iso.date(),
+      morningKg: zod.number(),
+      eveningKg: zod.number(),
+      totalKg: zod.number(),
+      memberCount: zod.int(),
+      unitPrice: zod.number().nullable(),
+      grossAmount: zod.number().nullable(),
+      priceDefined: zod.boolean(),
+    }),
+  ),
+});
