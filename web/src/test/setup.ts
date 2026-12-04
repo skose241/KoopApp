@@ -53,6 +53,9 @@ beforeAll(async () => {
     import('../pages/members/MembersPage'),
     import('../pages/members/MemberImportPage'),
     import('../pages/roles/RolesPage'),
+    import('../pages/users/UsersPage'),
+    import('../pages/roleProposals/RoleProposalsPage'),
+    import('../pages/phone/PhoneChangePage'),
     import('../pages/NotFoundPage'),
     import('../pages/SystemStatusPage'),
   ]);

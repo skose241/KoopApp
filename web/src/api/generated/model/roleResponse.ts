@@ -9,5 +9,7 @@ export interface RoleResponse {
   id: string;
   name: string;
   displayName: string;
+  isFinancial: boolean;
+  isAdmin: boolean;
   permissions: string[];
 }

@@ -24,5 +24,11 @@ public sealed class DevelopmentConsoleSmsSender(ILogger<DevelopmentConsoleSmsSen
 /// <summary>SMS metinleri (Türkçe, kısa).</summary>
 public static class SmsTexts
 {
+    /// <summary>Telefon değişikliği için YENİ telefona giden kod.</summary>
+    public static string PhoneChangeCode(string code) => $"KoopApp telefon değişikliği doğrulama kodunuz: {code}. 5 dakika geçerlidir. Kimseyle paylaşmayın.";
+
+    /// <summary>Aktif hesapta numara değişince ESKİ telefona giden bilgilendirme (belge, ilke 10).</summary>
+    public const string PhoneChangedNotice = "KoopApp: Hesabınızın telefon numarası değiştirildi. Bu işlemi siz yapmadıysanız lütfen kooperatife bildirin.";
+
     public static string OtpCode(string code) => $"KoopApp doğrulama kodunuz: {code}. 5 dakika geçerlidir. Kimseyle paylaşmayın.";
 }

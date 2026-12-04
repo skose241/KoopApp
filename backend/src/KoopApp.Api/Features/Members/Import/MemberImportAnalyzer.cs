@@ -104,6 +104,13 @@ internal sealed class MemberImportAnalyzer(
                 .ToListAsync(cancellationToken))
             .ToHashSet();
 
+        // Telefon tek hesaba aittir: üye kaydı olmayan bir kullanıcının (personel) telefonu da çakışma sayılır.
+        var nonMemberPhoneOwners = (await db.Users.AsNoTracking()
+                .Where(u => u.PhoneNumber != null && phones.Contains(u.PhoneNumber) && !db.Members.Any(m => m.UserId == u.Id))
+                .Select(u => u.PhoneNumber!)
+                .ToListAsync(cancellationToken))
+            .ToHashSet();
+
         var existingIds = existing.Select(m => m.Id).ToList();
         var balances = await db.MemberOpeningBalances.AsNoTracking()
             .Where(b => existingIds.Contains(b.MemberId))
@@ -138,6 +145,11 @@ internal sealed class MemberImportAnalyzer(
             if (byPhone.TryGetValue(p.PhoneE164, out var otherByPhone) && otherByPhone.MemberCode != p.Code)
             {
                 row.Errors.Add($"Cep telefonu başka bir üye koduna ({otherByPhone.MemberCode}) kayıtlı.");
+            }
+
+            if (!byPhone.ContainsKey(p.PhoneE164) && nonMemberPhoneOwners.Contains(p.PhoneE164))
+            {
+                row.Errors.Add("Cep telefonu üye olmayan başka bir kullanıcıya kayıtlı.");
             }
 
             // Hesap ele geçirmeye karşı: OTP kayıtlı telefona gider; aktif hesabın telefonunu toplu işlemle (Excel) değiştirebilen kişi

@@ -49,13 +49,7 @@ internal sealed class VerifyOtpHandler(
         {
             case OtpVerificationOutcome.WrongCode:
                 // Atomik: sayaç +1; 5'e ulaşırsa aynı ifadede kod tüketilir. Zaten tüketilmişse (0 satır) hiçbir şey olmaz.
-                await RawSql.ExecuteAsync(db, """
-                    UPDATE "OtpChallenges"
-                    SET "FailedAttempts" = "FailedAttempts" + 1,
-                        "ConsumedAtUtc" = CASE WHEN "FailedAttempts" + 1 >= @max THEN @now ELSE "ConsumedAtUtc" END
-                    WHERE "Id" = @id AND "ConsumedAtUtc" IS NULL
-                    RETURNING 1
-                    """, cancellationToken, ("id", challenge.Id), ("now", now), ("max", AuthPolicy.MaxOtpAttempts));
+                await OtpAtomicOperations.RegisterWrongAttemptAsync(db, challenge.Id, now, cancellationToken);
                 return invalid;
 
             case OtpVerificationOutcome.Verified:

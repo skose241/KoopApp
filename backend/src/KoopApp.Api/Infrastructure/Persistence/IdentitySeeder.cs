@@ -25,6 +25,9 @@ public sealed class IdentitySeeder(KoopAppDbContext db, RoleManager<ApplicationR
                 continue;
             }
 
+            // Sunucu kuralı (ilke 8): Admin'e mali izin seed ile de eklenemez; ihlal varsa rol yazılmadan hata verilir.
+            AdminFinancialGuard.EnsureAllowed(definition.Name, PermissionCatalog.DefaultRolePermissions[definition.Name].ToList());
+
             // Rol DbContext'e doğrudan eklenir (RoleManager.CreateAsync ayrı kaydeder): rol ve izinleri tek işlemde yazılır,
             // arada çökme olursa "izinsiz yarım rol" kalıp seed'in bir daha düzeltmemesi riski doğmaz.
             var role = new ApplicationRole(definition.Name, definition.DisplayName)

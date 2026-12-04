@@ -86,4 +86,98 @@ describe('İzne göre menü ve sayfa erişimi', () => {
     ).toBeInTheDocument();
     expect(within(menu).queryByText('Üye İçe Aktarma')).not.toBeInTheDocument();
   });
+
+  // Backend kataloğundaki varsayılan izin paketleri (kullanıcı yönetimi ile ilgili kısım)
+  const adminPerms = [
+    Permissions.MembersRecordsViewAll,
+    Permissions.MembersRecordsManage,
+    Permissions.MembersRecordsDeactivate,
+    Permissions.UsersRolesManage,
+  ];
+  const staffPerms = [
+    Permissions.MembersRecordsViewAll,
+    Permissions.MembersPhoneChange,
+  ];
+  const boardPerms = [
+    Permissions.MembersRecordsViewAll,
+    Permissions.MembersRecordsDeactivate,
+    Permissions.UsersRolesApproveFinancial,
+  ];
+
+  const pendingList = (count: number) =>
+    http.get(`${API}/api/role-proposals`, () =>
+      HttpResponse.json({
+        items: [],
+        page: 1,
+        pageSize: 1,
+        totalCount: count,
+      }),
+    );
+
+  it('Admin: Kullanıcılar ve Rol Önerileri görünür; Telefon Değiştir görünmez ve sayfa 403 verir', async () => {
+    signInWith(adminPerms);
+    server.use(statusOk());
+    renderApp('/');
+    const menu = await screen.findByRole('menu');
+    expect(await within(menu).findByText('Kullanıcılar')).toBeInTheDocument();
+    expect(within(menu).getByText('Rol Önerileri')).toBeInTheDocument();
+    expect(
+      within(menu).queryByText('Telefon Değiştir'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('Admin telefon değiştirme sayfasına doğrudan gidince 403 görür', async () => {
+    signInWith(adminPerms);
+    renderApp('/telefon-degistir');
+    expect(
+      await screen.findByText('Bu sayfayı görüntüleme yetkiniz yok'),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText('Kişi ara')).not.toBeInTheDocument();
+  });
+
+  it('Çalışan/Muhasebe: Telefon Değiştir görünür; Kullanıcılar ve Rol Önerileri görünmez, sayfaları 403 verir', async () => {
+    signInWith(staffPerms);
+    server.use(statusOk());
+    renderApp('/');
+    const menu = await screen.findByRole('menu');
+    expect(
+      await within(menu).findByText('Telefon Değiştir'),
+    ).toBeInTheDocument();
+    expect(within(menu).queryByText('Kullanıcılar')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('Rol Önerileri')).not.toBeInTheDocument();
+  });
+
+  it.each(['/kullanicilar', '/rol-onerileri'])(
+    'telefon izni olan ama rol yönetimi izni olmayan kişi %s sayfasında 403 görür',
+    async (route) => {
+      signInWith(staffPerms);
+      renderApp(route);
+      expect(
+        await screen.findByText('Bu sayfayı görüntüleme yetkiniz yok'),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it('Yönetim Kurulu: Rol Önerileri görünür, bekleyen sayısı rozette çıkar; Kullanıcılar ve Telefon görünmez', async () => {
+    signInWith(boardPerms);
+    server.use(statusOk(), pendingList(3));
+    renderApp('/');
+    const menu = await screen.findByRole('menu');
+    const item = await within(menu).findByText('Rol Önerileri');
+    expect(item).toBeInTheDocument();
+    expect(await within(menu).findByText('3')).toBeInTheDocument();
+    expect(within(menu).queryByText('Kullanıcılar')).not.toBeInTheDocument();
+    expect(
+      within(menu).queryByText('Telefon Değiştir'),
+    ).not.toBeInTheDocument();
+  });
+
+  it('bekleyen öneri yoksa rozet görünmez', async () => {
+    signInWith(boardPerms);
+    server.use(statusOk(), pendingList(0));
+    renderApp('/');
+    const menu = await screen.findByRole('menu');
+    await within(menu).findByText('Rol Önerileri');
+    expect(menu.querySelector('.ant-badge')).toBeNull();
+  });
 });

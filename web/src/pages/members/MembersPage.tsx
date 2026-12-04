@@ -2,6 +2,7 @@ import { keepPreviousData } from '@tanstack/react-query';
 import { Alert, Button, Card, Input, Table, Tag } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useListMembers } from '../../api/generated/koopapp';
 import type { MemberDto } from '../../api/generated/model';
 import { Permissions } from '../../auth/permissions';
@@ -17,6 +18,7 @@ export default function MembersPage() {
   // Sunucu yalnızca View.All'da TC/telefon/mahalle/durum alanlarını gönderir (View.Basic'te JSON'a hiç yazılmaz);
   // sütunları da buna göre göstermiyoruz ki boş sütun görünmesin.
   const showFull = has(Permissions.MembersRecordsViewAll);
+  const canChangePhone = has(Permissions.MembersPhoneChange);
 
   const [searchText, setSearchText] = useState('');
   const search = useDebouncedValue(searchText.trim());
@@ -61,6 +63,23 @@ export default function MembersPage() {
           ),
       },
     );
+    if (canChangePhone) {
+      // Telefon değiştirme ekranına kısayol: arama kutusu üye koduyla dolu gelir
+      columns.push({
+        title: '',
+        key: 'phone-change',
+        render: (_: unknown, row) =>
+          row.userId ? (
+            <Link
+              to={`/telefon-degistir?ara=${encodeURIComponent(row.memberCode)}`}
+              onClick={(e) => e.stopPropagation()}
+              aria-label={`${row.fullName} için telefonu değiştir`}
+            >
+              Telefonu değiştir
+            </Link>
+          ) : null,
+      });
+    }
   }
 
   return (

@@ -11,6 +11,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using KoopApp.Api.Features.Me;
 using KoopApp.Api.Features.Members;
+using KoopApp.Api.Features.Users;
 using KoopApp.Api.Features.Members.Import;
 using KoopApp.Api.Features.System;
 using KoopApp.Api.Identity;
@@ -142,6 +143,7 @@ if (System.Reflection.Assembly.GetEntryAssembly()?.GetName().Name != "GetDocumen
     builder.Configuration.GetSection(DataProtectionCertificateOptions.SectionName).Bind(certificateOptions);
     dataProtection.ApplyCertificateProtection(certificateOptions);
 }
+builder.Services.AddOptions<PhoneChangeOptions>().BindConfiguration(PhoneChangeOptions.SectionName);
 builder.Services.AddOptions<NationalIdOptions>().BindConfiguration(NationalIdOptions.SectionName);
 builder.Services.AddOptions<MemberImportOptions>().BindConfiguration(MemberImportOptions.SectionName);
 builder.Services.AddSingleton<INationalIdProtector, NationalIdProtector>();
@@ -196,6 +198,7 @@ app.MapSystemEndpoints();
 app.MapAccessEndpoints();
 app.MapMeEndpoints();
 app.MapMembersEndpoints();
+app.MapUsersEndpoints();
 
 app.Run();
 

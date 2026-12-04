@@ -584,6 +584,33 @@ public class AuthTests(DatabaseFixture fixture)
         var phone = FakeNationalId.CreatePhone();
         var options = Options.Create(new BootstrapAdminOptions { NationalId = tc, PhoneNumber = phone, FullName = "Bootstrap Admin" });
 
+        // Ortak veritabanı: diğer test sınıfları (kullanıcı yönetimi) Admin rolüne sahip kişiler yaratmış olabilir; seeder "zaten bir admin var"
+        // görüp çıkmasın diye Admin rol atamaları test süresince park edilir ve sonunda geri konur.
+        var parked = await WithDbAsync(async db =>
+        {
+            var adminRoleId = await db.Roles.Where(r => r.Name == Roles.Admin).Select(r => r.Id).SingleAsync();
+            var rows = await db.UserRoles.AsNoTracking().Where(ur => ur.RoleId == adminRoleId).ToListAsync();
+            await db.UserRoles.Where(ur => ur.RoleId == adminRoleId).ExecuteDeleteAsync();
+            return rows;
+        });
+
+        try
+        {
+            await BootstrapAdminAssertionsAsync(tc, phone, options);
+        }
+        finally
+        {
+            await WithDbAsync(async db =>
+            {
+                db.UserRoles.AddRange(parked.Select(r => new Microsoft.AspNetCore.Identity.IdentityUserRole<Guid> { UserId = r.UserId, RoleId = r.RoleId }));
+                await db.SaveChangesAsync();
+                return 0;
+            });
+        }
+    }
+
+    private async Task BootstrapAdminAssertionsAsync(string tc, string phone, IOptions<BootstrapAdminOptions> options)
+    {
         for (var i = 0; i < 2; i++) // idempotent: ikinci çalıştırma yeni hesap açmaz
         {
             await using var scope = fixture.CreateScope();

@@ -211,6 +211,22 @@ Handler içinde kontrol gerekirse (ör. "kendi kaydı mı yoksa tümü mü"): `I
   ikisi de yoksa `403`. Diğer alanlar basit görünümde JSON'a hiç yazılmaz.
 * `GET /api/members/me` (`Members.Records.View.Own`): kendi üye kaydı; üye kaydı yoksa `404`.
 
+## Kullanıcı ve rol yönetimi (belge: ilke 8, 9, 10)
+
+Kural kaynağı `docs/roller-ve-izinler.md`. Kod `Features/Users/` altındadır (dikey dilim).
+
+* **Mali rol** = izin İÇERİĞİNE göre en az bir `IsFinancial` izin taşıyan rol (`RoleClassification`; rol adına bakılmaz). **Admin rolü** = `Users.Roles.Manage`
+  izni olan rol. Katalogda `IsFinancial` "başkalarının mali verisi" demektir; yalnızca `.Own` kapsamlı izinler ve fiyat görme mali değildir.
+* **Admin'e mali izin eklenemez** (sunucu kuralı): kural `AdminFinancialGuard`'da tek yerdedir; `IdentitySeeder` onu çağırır, `DatabaseInitializer`
+  açılışta `RoleInvariantVerifier` ile veritabanındaki gerçek durumu doğrular. İhlalde uygulama AÇILMAZ (geliştirmede de). Rol izni düzenleme ucu yazılırsa
+  aynı guard'ı çağırmalıdır. Yeni izni mevcut rollere eklemek için seed yetmez: veri migration'ı gerekir (örnek: `UserManagement`).
+* **Rol atama:** mali olmayan rol doğrudan atanır; mali rol için yalnızca `RoleAssignmentProposals` tablosuna öneri yazılır, `Users.Roles.ApproveFinancial`
+  (Yönetim Kurulu) onaylayınca uygulanır. Admin–mali birleşimi öneri ve onay anında denetlenir. Rol kaldırma/pasifleştirme onay beklemez ve refresh token'ları iptal eder.
+  Bu işlemler `pg_advisory_xact_lock` ile sıralanır (iki Admin aynı anda birbirinin rolünü kaldıramaz; "son aktif Admin" korunur).
+* **İzin gecikmesi yok:** JWT yalnızca kullanıcı kimliğini taşır; izinler her istekte veritabanından çözülür (1 dk önbellek, rol/atama/aktiflik değişince hemen temizlenir).
+* **Telefon değişikliği:** yalnızca `POST /api/users/{id}/phone-change/start|verify` (`Members.Phone.Change`). OTP amacı `PhoneChange`; aktif hesapta eski telefona
+  bilgilendirme gider ve `Auth:PhoneChange:PasswordResetHoldHours` (varsayılan 72) saat "PIN'imi unuttum" kodu gönderilmez (yanıt değişmez, SMS gitmez).
+
 ## Kimlik doğrulama (giriş)
 
 TC + telefon + tek seferlik SMS kodu (OTP) ile ilk giriş; sonrasında TC + **şifre**. Şifre herkes için **tam 6 haneli rakamdır (PIN)** (kooperatifin kararı).
@@ -302,6 +318,7 @@ Production'da aynı ilk admin için `Bootstrap__Admin__NationalId`, `__PhoneNumb
 | `NationalId__HashKey` | **evet** (>= 32 karakter) | TC arama özeti + OTP/telefon özetleri için de kullanılır; değişirse OTP bekleyenler ve TC aramaları bozulur |
 | ISmsSender kaydı | **evet** | Gerçek sağlayıcı yazılana dek production açılmaz (Faz 5) |
 | `Bootstrap__Admin__*` | yalnızca ilk kurulumda | Admin yoksa oluşturulur (şifresiz) |
+| `Auth__PhoneChange__PasswordResetHoldHours` | hayır | Telefon değişikliği sonrası "PIN'imi unuttum" bekleme süresi (saat); varsayılan 72 |
 | `Jwt__Issuer/Audience`, `RateLimiting__Auth__*` | hayır | Varsayılanlar `appsettings.json`'dadır |
 
 ## Veritabanı ve migration

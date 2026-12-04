@@ -15,6 +15,21 @@ public static class ApiErrorCodes
     public const string ImportConflict = "import_conflict";
     public const string ValidationError = "validation_error";
     public const string BadRequest = "bad_request";
+
+    // Kullanıcı/rol yönetimi
+    public const string NotFound = "not_found";
+    public const string NationalIdInUse = "national_id_in_use";
+    public const string PhoneInUse = "phone_in_use";
+    public const string PhoneUnchanged = "phone_unchanged";
+    public const string AdminFinancialConflict = "admin_financial_conflict";
+    public const string LastAdmin = "last_admin";
+    public const string RoleAlreadyAssigned = "role_already_assigned";
+    public const string RoleNotAssigned = "role_not_assigned";
+    public const string ProposalExists = "proposal_exists";
+    public const string ProposalNotPending = "proposal_not_pending";
+    public const string RoleUnassignable = "role_unassignable";
+    public const string NoNationalId = "no_national_id";
+    public const string SmsUnavailable = "sms_unavailable";
 }
 
 /// <summary>

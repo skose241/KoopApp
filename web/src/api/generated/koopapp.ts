@@ -21,9 +21,13 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AssignRoleRequest,
   AuthSessionResponse,
+  CreateStaffAccountRequest,
   ImportMembersBody,
   ListMembersParams,
+  ListRoleProposalsParams,
+  ListUsersParams,
   LoginRequest,
   LogoutRequest,
   MemberDto,
@@ -31,15 +35,26 @@ import type {
   MyPermissionsResponse,
   OtpRequestAccepted,
   PagedResultOfMemberDto,
+  PagedResultOfRoleProposalItem,
+  PagedResultOfUserListItem,
   PasswordSetupTokenResponse,
   PermissionResponse,
+  PhoneChangeCompleted,
+  PhoneChangeLookupItem,
+  PhoneChangeLookupParams,
+  PhoneChangeStarted,
   PreviewMemberImportBody,
   RefreshRequest,
+  RoleAssignmentResult,
   RoleResponse,
   SetPasswordRequest,
   StartOtpRequest,
+  StartPhoneChangeRequest,
   SystemStatusResponse,
+  UserActiveStatus,
+  UserListItem,
   VerifyOtpRequest,
+  VerifyPhoneChangeRequest,
 } from './model';
 
 import { customFetch } from '../http';
@@ -2438,4 +2453,2136 @@ export const useImportMembers = <TError = void, TContext = unknown>(
   TContext
 > => {
   return useMutation(getImportMembersMutationOptions(options), queryClient);
+};
+
+export type listUsersResponse200 = {
+  data: PagedResultOfUserListItem;
+  status: 200;
+};
+
+export type listUsersResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type listUsersResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type listUsersResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type listUsersResponseSuccess = listUsersResponse200 & {
+  headers: Headers;
+};
+export type listUsersResponseError = (
+  listUsersResponse400 | listUsersResponse401 | listUsersResponse403
+) & {
+  headers: Headers;
+};
+
+export type listUsersResponse =
+  listUsersResponseSuccess | listUsersResponseError;
+
+export const getListUsersUrl = (params?: ListUsersParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/users?${stringifiedParams}`
+    : `/api/users`;
+};
+
+/**
+ * @summary Kullanıcı listesi: ad, maskeli TC, roller, durum, bekleyen rol önerileri (telefon yok).
+ */
+export const listUsers = async (
+  params?: ListUsersParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listUsersResponse> => {
+  return customFetch<listUsersResponse>(getListUsersUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListUsersQueryKey = (params?: ListUsersParams) => {
+  return [`/api/users`, ...(params ? [params] : [])] as const;
+};
+
+export const getListUsersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listUsers>>,
+  TError = void,
+>(
+  params?: ListUsersParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListUsersQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listUsers>>> = ({
+    signal,
+  }) => listUsers(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listUsers>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListUsersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listUsers>>
+>;
+export type ListUsersQueryError = void;
+
+/** @summary Kullanıcı listesi: ad, maskeli TC, roller, durum, bekleyen rol önerileri (telefon yok). */
+export function useListUsers<
+  TData = Awaited<ReturnType<typeof listUsers>>,
+  TError = void,
+>(
+  params: undefined | ListUsersParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listUsers>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Kullanıcı listesi: ad, maskeli TC, roller, durum, bekleyen rol önerileri (telefon yok). */
+export function useListUsers<
+  TData = Awaited<ReturnType<typeof listUsers>>,
+  TError = void,
+>(
+  params?: ListUsersParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listUsers>>,
+          TError,
+          Awaited<ReturnType<typeof listUsers>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Kullanıcı listesi: ad, maskeli TC, roller, durum, bekleyen rol önerileri (telefon yok). */
+export function useListUsers<
+  TData = Awaited<ReturnType<typeof listUsers>>,
+  TError = void,
+>(
+  params?: ListUsersParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Kullanıcı listesi: ad, maskeli TC, roller, durum, bekleyen rol önerileri (telefon yok). */
+export function useListUsers<
+  TData = Awaited<ReturnType<typeof listUsers>>,
+  TError = void,
+>(
+  params?: ListUsersParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listUsers>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getListUsersQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type createStaffAccountResponse201 = {
+  data: UserListItem;
+  status: 201;
+};
+
+export type createStaffAccountResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type createStaffAccountResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type createStaffAccountResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type createStaffAccountResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type createStaffAccountResponseSuccess =
+  createStaffAccountResponse201 & {
+    headers: Headers;
+  };
+export type createStaffAccountResponseError = (
+  | createStaffAccountResponse400
+  | createStaffAccountResponse401
+  | createStaffAccountResponse403
+  | createStaffAccountResponse409
+) & {
+  headers: Headers;
+};
+
+export type createStaffAccountResponse =
+  createStaffAccountResponseSuccess | createStaffAccountResponseError;
+
+export const getCreateStaffAccountUrl = () => {
+  return `/api/users`;
+};
+
+/**
+ * @summary Personel hesabı aç (aktive edilmemiş, rolsüz). Kişi mevcut ilk giriş akışıyla kendi PIN'ini belirler.
+ */
+export const createStaffAccount = async (
+  createStaffAccountRequest: CreateStaffAccountRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createStaffAccountResponse> => {
+  return customFetch<createStaffAccountResponse>(getCreateStaffAccountUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(createStaffAccountRequest),
+  });
+};
+
+export const getCreateStaffAccountMutationKey = () =>
+  ['createStaffAccount'] as const;
+
+export const getCreateStaffAccountMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createStaffAccount>>,
+    TError,
+    CreateStaffAccountMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createStaffAccount>>,
+  TError,
+  CreateStaffAccountMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateStaffAccountMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createStaffAccount>>,
+    CreateStaffAccountMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createStaffAccount(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateStaffAccountMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createStaffAccount>>
+>;
+export type CreateStaffAccountMutationBody = CreateStaffAccountRequest;
+export type CreateStaffAccountMutationError = void;
+export type CreateStaffAccountMutationVariables = {
+  data: CreateStaffAccountRequest;
+};
+
+/** @summary Personel hesabı aç (aktive edilmemiş, rolsüz). Kişi mevcut ilk giriş akışıyla kendi PIN'ini belirler. */
+export const useCreateStaffAccount = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createStaffAccount>>,
+      TError,
+      CreateStaffAccountMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createStaffAccount>>,
+  TError,
+  CreateStaffAccountMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getCreateStaffAccountMutationOptions(options),
+    queryClient,
+  );
+};
+
+export type getUserResponse200 = {
+  data: UserListItem;
+  status: 200;
+};
+
+export type getUserResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getUserResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getUserResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type getUserResponseSuccess = getUserResponse200 & {
+  headers: Headers;
+};
+export type getUserResponseError = (
+  getUserResponse401 | getUserResponse403 | getUserResponse404
+) & {
+  headers: Headers;
+};
+
+export type getUserResponse = getUserResponseSuccess | getUserResponseError;
+
+export const getGetUserUrl = (id: string) => {
+  return `/api/users/${id}`;
+};
+
+/**
+ * @summary Tek kullanıcı (liste satırıyla aynı biçim).
+ */
+export const getUser = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getUserResponse> => {
+  return customFetch<getUserResponse>(getGetUserUrl(id), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetUserQueryKey = (id: string) => {
+  return [`/api/users/${id}`] as const;
+};
+
+export const getGetUserQueryOptions = <
+  TData = Awaited<ReturnType<typeof getUser>>,
+  TError = void,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetUserQueryKey(id);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getUser>>> = ({
+    signal,
+  }) => getUser(id, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData> & {
+    queryKey: DataTag<QueryKey, TData, TError>;
+  };
+};
+
+export type GetUserQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getUser>>
+>;
+export type GetUserQueryError = void;
+
+/** @summary Tek kullanıcı (liste satırıyla aynı biçim). */
+export function useGetUser<
+  TData = Awaited<ReturnType<typeof getUser>>,
+  TError = void,
+>(
+  id: string,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUser>>,
+          TError,
+          Awaited<ReturnType<typeof getUser>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Tek kullanıcı (liste satırıyla aynı biçim). */
+export function useGetUser<
+  TData = Awaited<ReturnType<typeof getUser>>,
+  TError = void,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getUser>>,
+          TError,
+          Awaited<ReturnType<typeof getUser>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Tek kullanıcı (liste satırıyla aynı biçim). */
+export function useGetUser<
+  TData = Awaited<ReturnType<typeof getUser>>,
+  TError = void,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Tek kullanıcı (liste satırıyla aynı biçim). */
+export function useGetUser<
+  TData = Awaited<ReturnType<typeof getUser>>,
+  TError = void,
+>(
+  id: string,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getUser>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetUserQueryOptions(id, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type assignRoleResponse200 = {
+  data: RoleAssignmentResult;
+  status: 200;
+};
+
+export type assignRoleResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type assignRoleResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type assignRoleResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type assignRoleResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type assignRoleResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type assignRoleResponseSuccess = assignRoleResponse200 & {
+  headers: Headers;
+};
+export type assignRoleResponseError = (
+  | assignRoleResponse400
+  | assignRoleResponse401
+  | assignRoleResponse403
+  | assignRoleResponse404
+  | assignRoleResponse409
+) & {
+  headers: Headers;
+};
+
+export type assignRoleResponse =
+  assignRoleResponseSuccess | assignRoleResponseError;
+
+export const getAssignRoleUrl = (id: string) => {
+  return `/api/users/${id}/roles`;
+};
+
+/**
+ * @summary Rol ata. Mali olmayan rol doğrudan atanır (Assigned); mali rol için yalnızca ÖNERİ oluşur (ProposalCreated), Yönetim Kurulu onaylayınca geçerli olur.
+ */
+export const assignRole = async (
+  id: string,
+  assignRoleRequest: AssignRoleRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<assignRoleResponse> => {
+  return customFetch<assignRoleResponse>(getAssignRoleUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(assignRoleRequest),
+  });
+};
+
+export const getAssignRoleMutationKey = () => ['assignRole'] as const;
+
+export const getAssignRoleMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof assignRole>>,
+    TError,
+    AssignRoleMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof assignRole>>,
+  TError,
+  AssignRoleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAssignRoleMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof assignRole>>,
+    AssignRoleMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return assignRole(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AssignRoleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof assignRole>>
+>;
+export type AssignRoleMutationBody = AssignRoleRequest;
+export type AssignRoleMutationError = void;
+export type AssignRoleMutationVariables = {
+  id: string;
+  data: AssignRoleRequest;
+};
+
+/** @summary Rol ata. Mali olmayan rol doğrudan atanır (Assigned); mali rol için yalnızca ÖNERİ oluşur (ProposalCreated), Yönetim Kurulu onaylayınca geçerli olur. */
+export const useAssignRole = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof assignRole>>,
+      TError,
+      AssignRoleMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof assignRole>>,
+  TError,
+  AssignRoleMutationVariables,
+  TContext
+> => {
+  return useMutation(getAssignRoleMutationOptions(options), queryClient);
+};
+
+export type removeRoleResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type removeRoleResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type removeRoleResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type removeRoleResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type removeRoleResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type removeRoleResponseSuccess = removeRoleResponse204 & {
+  headers: Headers;
+};
+export type removeRoleResponseError = (
+  | removeRoleResponse401
+  | removeRoleResponse403
+  | removeRoleResponse404
+  | removeRoleResponse409
+) & {
+  headers: Headers;
+};
+
+export type removeRoleResponse =
+  removeRoleResponseSuccess | removeRoleResponseError;
+
+export const getRemoveRoleUrl = (id: string, roleId: string) => {
+  return `/api/users/${id}/roles/${roleId}`;
+};
+
+/**
+ * @summary Rolü kaldır (mali rol dahil onay beklemez). Son aktif Admin'in Admin rolü kaldırılamaz. Refresh token'lar iptal edilir.
+ */
+export const removeRole = async (
+  id: string,
+  roleId: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<removeRoleResponse> => {
+  return customFetch<removeRoleResponse>(getRemoveRoleUrl(id, roleId), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export const getRemoveRoleMutationKey = () => ['removeRole'] as const;
+
+export const getRemoveRoleMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof removeRole>>,
+    TError,
+    RemoveRoleMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof removeRole>>,
+  TError,
+  RemoveRoleMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRemoveRoleMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof removeRole>>,
+    RemoveRoleMutationVariables
+  > = (props) => {
+    const { id, roleId } = props ?? {};
+
+    return removeRole(id, roleId, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RemoveRoleMutationResult = NonNullable<
+  Awaited<ReturnType<typeof removeRole>>
+>;
+
+export type RemoveRoleMutationError = void;
+export type RemoveRoleMutationVariables = { id: string; roleId: string };
+
+/** @summary Rolü kaldır (mali rol dahil onay beklemez). Son aktif Admin'in Admin rolü kaldırılamaz. Refresh token'lar iptal edilir. */
+export const useRemoveRole = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof removeRole>>,
+      TError,
+      RemoveRoleMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof removeRole>>,
+  TError,
+  RemoveRoleMutationVariables,
+  TContext
+> => {
+  return useMutation(getRemoveRoleMutationOptions(options), queryClient);
+};
+
+export type deactivateUserResponse200 = {
+  data: UserActiveStatus;
+  status: 200;
+};
+
+export type deactivateUserResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type deactivateUserResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type deactivateUserResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type deactivateUserResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type deactivateUserResponseSuccess = deactivateUserResponse200 & {
+  headers: Headers;
+};
+export type deactivateUserResponseError = (
+  | deactivateUserResponse401
+  | deactivateUserResponse403
+  | deactivateUserResponse404
+  | deactivateUserResponse409
+) & {
+  headers: Headers;
+};
+
+export type deactivateUserResponse =
+  deactivateUserResponseSuccess | deactivateUserResponseError;
+
+export const getDeactivateUserUrl = (id: string) => {
+  return `/api/users/${id}/deactivate`;
+};
+
+/**
+ * @summary Kişiyi pasifleştir (üyeyse üyelik kaydı da). Giriş kapanır, refresh token'lar iptal edilir. Son aktif Admin pasifleştirilemez.
+ */
+export const deactivateUser = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deactivateUserResponse> => {
+  return customFetch<deactivateUserResponse>(getDeactivateUserUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getDeactivateUserMutationKey = () => ['deactivateUser'] as const;
+
+export const getDeactivateUserMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deactivateUser>>,
+    TError,
+    DeactivateUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deactivateUser>>,
+  TError,
+  DeactivateUserMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeactivateUserMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deactivateUser>>,
+    DeactivateUserMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deactivateUser(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeactivateUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deactivateUser>>
+>;
+
+export type DeactivateUserMutationError = void;
+export type DeactivateUserMutationVariables = { id: string };
+
+/** @summary Kişiyi pasifleştir (üyeyse üyelik kaydı da). Giriş kapanır, refresh token'lar iptal edilir. Son aktif Admin pasifleştirilemez. */
+export const useDeactivateUser = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deactivateUser>>,
+      TError,
+      DeactivateUserMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deactivateUser>>,
+  TError,
+  DeactivateUserMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeactivateUserMutationOptions(options), queryClient);
+};
+
+export type activateUserResponse200 = {
+  data: UserActiveStatus;
+  status: 200;
+};
+
+export type activateUserResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type activateUserResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type activateUserResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type activateUserResponseSuccess = activateUserResponse200 & {
+  headers: Headers;
+};
+export type activateUserResponseError = (
+  activateUserResponse401 | activateUserResponse403 | activateUserResponse404
+) & {
+  headers: Headers;
+};
+
+export type activateUserResponse =
+  activateUserResponseSuccess | activateUserResponseError;
+
+export const getActivateUserUrl = (id: string) => {
+  return `/api/users/${id}/activate`;
+};
+
+/**
+ * @summary Pasif kişiyi yeniden aktifleştir (pasifleştirmeyle aynı izin).
+ */
+export const activateUser = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<activateUserResponse> => {
+  return customFetch<activateUserResponse>(getActivateUserUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getActivateUserMutationKey = () => ['activateUser'] as const;
+
+export const getActivateUserMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof activateUser>>,
+    TError,
+    ActivateUserMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof activateUser>>,
+  TError,
+  ActivateUserMutationVariables,
+  TContext
+> => {
+  const mutationKey = getActivateUserMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof activateUser>>,
+    ActivateUserMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return activateUser(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ActivateUserMutationResult = NonNullable<
+  Awaited<ReturnType<typeof activateUser>>
+>;
+
+export type ActivateUserMutationError = void;
+export type ActivateUserMutationVariables = { id: string };
+
+/** @summary Pasif kişiyi yeniden aktifleştir (pasifleştirmeyle aynı izin). */
+export const useActivateUser = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof activateUser>>,
+      TError,
+      ActivateUserMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof activateUser>>,
+  TError,
+  ActivateUserMutationVariables,
+  TContext
+> => {
+  return useMutation(getActivateUserMutationOptions(options), queryClient);
+};
+
+export type phoneChangeLookupResponse200 = {
+  data: PhoneChangeLookupItem[];
+  status: 200;
+};
+
+export type phoneChangeLookupResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type phoneChangeLookupResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type phoneChangeLookupResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type phoneChangeLookupResponseSuccess = phoneChangeLookupResponse200 & {
+  headers: Headers;
+};
+export type phoneChangeLookupResponseError = (
+  | phoneChangeLookupResponse400
+  | phoneChangeLookupResponse401
+  | phoneChangeLookupResponse403
+) & {
+  headers: Headers;
+};
+
+export type phoneChangeLookupResponse =
+  phoneChangeLookupResponseSuccess | phoneChangeLookupResponseError;
+
+export const getPhoneChangeLookupUrl = (params?: PhoneChangeLookupParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/users/phone-change-lookup?${stringifiedParams}`
+    : `/api/users/phone-change-lookup`;
+};
+
+/**
+ * @summary Telefonu değişecek kişiyi (üye ya da personel) ad, üye kodu ya da tam TC ile ara. En fazla 20 sonuç; boş aramada sonuç yok; telefon/rol yok.
+ */
+export const phoneChangeLookup = async (
+  params?: PhoneChangeLookupParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<phoneChangeLookupResponse> => {
+  return customFetch<phoneChangeLookupResponse>(
+    getPhoneChangeLookupUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export const getPhoneChangeLookupQueryKey = (
+  params?: PhoneChangeLookupParams,
+) => {
+  return [
+    `/api/users/phone-change-lookup`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getPhoneChangeLookupQueryOptions = <
+  TData = Awaited<ReturnType<typeof phoneChangeLookup>>,
+  TError = void,
+>(
+  params?: PhoneChangeLookupParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof phoneChangeLookup>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getPhoneChangeLookupQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof phoneChangeLookup>>
+  > = ({ signal }) => phoneChangeLookup(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof phoneChangeLookup>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type PhoneChangeLookupQueryResult = NonNullable<
+  Awaited<ReturnType<typeof phoneChangeLookup>>
+>;
+export type PhoneChangeLookupQueryError = void;
+
+/** @summary Telefonu değişecek kişiyi (üye ya da personel) ad, üye kodu ya da tam TC ile ara. En fazla 20 sonuç; boş aramada sonuç yok; telefon/rol yok. */
+export function usePhoneChangeLookup<
+  TData = Awaited<ReturnType<typeof phoneChangeLookup>>,
+  TError = void,
+>(
+  params: undefined | PhoneChangeLookupParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof phoneChangeLookup>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof phoneChangeLookup>>,
+          TError,
+          Awaited<ReturnType<typeof phoneChangeLookup>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Telefonu değişecek kişiyi (üye ya da personel) ad, üye kodu ya da tam TC ile ara. En fazla 20 sonuç; boş aramada sonuç yok; telefon/rol yok. */
+export function usePhoneChangeLookup<
+  TData = Awaited<ReturnType<typeof phoneChangeLookup>>,
+  TError = void,
+>(
+  params?: PhoneChangeLookupParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof phoneChangeLookup>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof phoneChangeLookup>>,
+          TError,
+          Awaited<ReturnType<typeof phoneChangeLookup>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Telefonu değişecek kişiyi (üye ya da personel) ad, üye kodu ya da tam TC ile ara. En fazla 20 sonuç; boş aramada sonuç yok; telefon/rol yok. */
+export function usePhoneChangeLookup<
+  TData = Awaited<ReturnType<typeof phoneChangeLookup>>,
+  TError = void,
+>(
+  params?: PhoneChangeLookupParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof phoneChangeLookup>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Telefonu değişecek kişiyi (üye ya da personel) ad, üye kodu ya da tam TC ile ara. En fazla 20 sonuç; boş aramada sonuç yok; telefon/rol yok. */
+export function usePhoneChangeLookup<
+  TData = Awaited<ReturnType<typeof phoneChangeLookup>>,
+  TError = void,
+>(
+  params?: PhoneChangeLookupParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof phoneChangeLookup>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getPhoneChangeLookupQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type startPhoneChangeResponse200 = {
+  data: PhoneChangeStarted;
+  status: 200;
+};
+
+export type startPhoneChangeResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type startPhoneChangeResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type startPhoneChangeResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type startPhoneChangeResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type startPhoneChangeResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type startPhoneChangeResponse429 = {
+  data: void;
+  status: 429;
+};
+
+export type startPhoneChangeResponse503 = {
+  data: void;
+  status: 503;
+};
+
+export type startPhoneChangeResponseSuccess = startPhoneChangeResponse200 & {
+  headers: Headers;
+};
+export type startPhoneChangeResponseError = (
+  | startPhoneChangeResponse400
+  | startPhoneChangeResponse401
+  | startPhoneChangeResponse403
+  | startPhoneChangeResponse404
+  | startPhoneChangeResponse409
+  | startPhoneChangeResponse429
+  | startPhoneChangeResponse503
+) & {
+  headers: Headers;
+};
+
+export type startPhoneChangeResponse =
+  startPhoneChangeResponseSuccess | startPhoneChangeResponseError;
+
+export const getStartPhoneChangeUrl = (id: string) => {
+  return `/api/users/${id}/phone-change/start`;
+};
+
+/**
+ * @summary Telefon değişikliğini başlat: YENİ telefona SMS kodu gider.
+ */
+export const startPhoneChange = async (
+  id: string,
+  startPhoneChangeRequest: StartPhoneChangeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<startPhoneChangeResponse> => {
+  return customFetch<startPhoneChangeResponse>(getStartPhoneChangeUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(startPhoneChangeRequest),
+  });
+};
+
+export const getStartPhoneChangeMutationKey = () =>
+  ['startPhoneChange'] as const;
+
+export const getStartPhoneChangeMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof startPhoneChange>>,
+    TError,
+    StartPhoneChangeMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof startPhoneChange>>,
+  TError,
+  StartPhoneChangeMutationVariables,
+  TContext
+> => {
+  const mutationKey = getStartPhoneChangeMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof startPhoneChange>>,
+    StartPhoneChangeMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return startPhoneChange(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type StartPhoneChangeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof startPhoneChange>>
+>;
+export type StartPhoneChangeMutationBody = StartPhoneChangeRequest;
+export type StartPhoneChangeMutationError = void;
+export type StartPhoneChangeMutationVariables = {
+  id: string;
+  data: StartPhoneChangeRequest;
+};
+
+/** @summary Telefon değişikliğini başlat: YENİ telefona SMS kodu gider. */
+export const useStartPhoneChange = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof startPhoneChange>>,
+      TError,
+      StartPhoneChangeMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof startPhoneChange>>,
+  TError,
+  StartPhoneChangeMutationVariables,
+  TContext
+> => {
+  return useMutation(getStartPhoneChangeMutationOptions(options), queryClient);
+};
+
+export type verifyPhoneChangeResponse200 = {
+  data: PhoneChangeCompleted;
+  status: 200;
+};
+
+export type verifyPhoneChangeResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type verifyPhoneChangeResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type verifyPhoneChangeResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type verifyPhoneChangeResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type verifyPhoneChangeResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type verifyPhoneChangeResponseSuccess = verifyPhoneChangeResponse200 & {
+  headers: Headers;
+};
+export type verifyPhoneChangeResponseError = (
+  | verifyPhoneChangeResponse400
+  | verifyPhoneChangeResponse401
+  | verifyPhoneChangeResponse403
+  | verifyPhoneChangeResponse404
+  | verifyPhoneChangeResponse409
+) & {
+  headers: Headers;
+};
+
+export type verifyPhoneChangeResponse =
+  verifyPhoneChangeResponseSuccess | verifyPhoneChangeResponseError;
+
+export const getVerifyPhoneChangeUrl = (id: string) => {
+  return `/api/users/${id}/phone-change/verify`;
+};
+
+/**
+ * @summary Kodu doğrula; telefon değişir. Aktif hesapta eski telefona bildirim gider ve 72 saat 'PIN'imi unuttum' beklemesi başlar.
+ */
+export const verifyPhoneChange = async (
+  id: string,
+  verifyPhoneChangeRequest: VerifyPhoneChangeRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<verifyPhoneChangeResponse> => {
+  return customFetch<verifyPhoneChangeResponse>(getVerifyPhoneChangeUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(verifyPhoneChangeRequest),
+  });
+};
+
+export const getVerifyPhoneChangeMutationKey = () =>
+  ['verifyPhoneChange'] as const;
+
+export const getVerifyPhoneChangeMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof verifyPhoneChange>>,
+    TError,
+    VerifyPhoneChangeMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof verifyPhoneChange>>,
+  TError,
+  VerifyPhoneChangeMutationVariables,
+  TContext
+> => {
+  const mutationKey = getVerifyPhoneChangeMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof verifyPhoneChange>>,
+    VerifyPhoneChangeMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return verifyPhoneChange(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type VerifyPhoneChangeMutationResult = NonNullable<
+  Awaited<ReturnType<typeof verifyPhoneChange>>
+>;
+export type VerifyPhoneChangeMutationBody = VerifyPhoneChangeRequest;
+export type VerifyPhoneChangeMutationError = void;
+export type VerifyPhoneChangeMutationVariables = {
+  id: string;
+  data: VerifyPhoneChangeRequest;
+};
+
+/** @summary Kodu doğrula; telefon değişir. Aktif hesapta eski telefona bildirim gider ve 72 saat 'PIN'imi unuttum' beklemesi başlar. */
+export const useVerifyPhoneChange = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof verifyPhoneChange>>,
+      TError,
+      VerifyPhoneChangeMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof verifyPhoneChange>>,
+  TError,
+  VerifyPhoneChangeMutationVariables,
+  TContext
+> => {
+  return useMutation(getVerifyPhoneChangeMutationOptions(options), queryClient);
+};
+
+export type listRoleProposalsResponse200 = {
+  data: PagedResultOfRoleProposalItem;
+  status: 200;
+};
+
+export type listRoleProposalsResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type listRoleProposalsResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type listRoleProposalsResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type listRoleProposalsResponseSuccess = listRoleProposalsResponse200 & {
+  headers: Headers;
+};
+export type listRoleProposalsResponseError = (
+  | listRoleProposalsResponse400
+  | listRoleProposalsResponse401
+  | listRoleProposalsResponse403
+) & {
+  headers: Headers;
+};
+
+export type listRoleProposalsResponse =
+  listRoleProposalsResponseSuccess | listRoleProposalsResponseError;
+
+export const getListRoleProposalsUrl = (params?: ListRoleProposalsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/role-proposals?${stringifiedParams}`
+    : `/api/role-proposals`;
+};
+
+/**
+ * @summary Mali rol önerileri (status verilmezse hepsi; onay bekleyenler için status=Pending).
+ */
+export const listRoleProposals = async (
+  params?: ListRoleProposalsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listRoleProposalsResponse> => {
+  return customFetch<listRoleProposalsResponse>(
+    getListRoleProposalsUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export const getListRoleProposalsQueryKey = (
+  params?: ListRoleProposalsParams,
+) => {
+  return [`/api/role-proposals`, ...(params ? [params] : [])] as const;
+};
+
+export const getListRoleProposalsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listRoleProposals>>,
+  TError = void,
+>(
+  params?: ListRoleProposalsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listRoleProposals>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListRoleProposalsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listRoleProposals>>
+  > = ({ signal }) => listRoleProposals(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listRoleProposals>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListRoleProposalsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listRoleProposals>>
+>;
+export type ListRoleProposalsQueryError = void;
+
+/** @summary Mali rol önerileri (status verilmezse hepsi; onay bekleyenler için status=Pending). */
+export function useListRoleProposals<
+  TData = Awaited<ReturnType<typeof listRoleProposals>>,
+  TError = void,
+>(
+  params: undefined | ListRoleProposalsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listRoleProposals>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRoleProposals>>,
+          TError,
+          Awaited<ReturnType<typeof listRoleProposals>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Mali rol önerileri (status verilmezse hepsi; onay bekleyenler için status=Pending). */
+export function useListRoleProposals<
+  TData = Awaited<ReturnType<typeof listRoleProposals>>,
+  TError = void,
+>(
+  params?: ListRoleProposalsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listRoleProposals>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listRoleProposals>>,
+          TError,
+          Awaited<ReturnType<typeof listRoleProposals>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Mali rol önerileri (status verilmezse hepsi; onay bekleyenler için status=Pending). */
+export function useListRoleProposals<
+  TData = Awaited<ReturnType<typeof listRoleProposals>>,
+  TError = void,
+>(
+  params?: ListRoleProposalsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listRoleProposals>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Mali rol önerileri (status verilmezse hepsi; onay bekleyenler için status=Pending). */
+export function useListRoleProposals<
+  TData = Awaited<ReturnType<typeof listRoleProposals>>,
+  TError = void,
+>(
+  params?: ListRoleProposalsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listRoleProposals>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getListRoleProposalsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type approveRoleProposalResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type approveRoleProposalResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type approveRoleProposalResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type approveRoleProposalResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type approveRoleProposalResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type approveRoleProposalResponseSuccess =
+  approveRoleProposalResponse204 & {
+    headers: Headers;
+  };
+export type approveRoleProposalResponseError = (
+  | approveRoleProposalResponse401
+  | approveRoleProposalResponse403
+  | approveRoleProposalResponse404
+  | approveRoleProposalResponse409
+) & {
+  headers: Headers;
+};
+
+export type approveRoleProposalResponse =
+  approveRoleProposalResponseSuccess | approveRoleProposalResponseError;
+
+export const getApproveRoleProposalUrl = (id: string) => {
+  return `/api/role-proposals/${id}/approve`;
+};
+
+/**
+ * @summary Öneriyi onayla; rol atanır. Admin–mali birleşimi onay anında yeniden denetlenir (409).
+ */
+export const approveRoleProposal = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<approveRoleProposalResponse> => {
+  return customFetch<approveRoleProposalResponse>(
+    getApproveRoleProposalUrl(id),
+    {
+      ...options,
+      method: 'POST',
+    },
+  );
+};
+
+export const getApproveRoleProposalMutationKey = () =>
+  ['approveRoleProposal'] as const;
+
+export const getApproveRoleProposalMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof approveRoleProposal>>,
+    TError,
+    ApproveRoleProposalMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof approveRoleProposal>>,
+  TError,
+  ApproveRoleProposalMutationVariables,
+  TContext
+> => {
+  const mutationKey = getApproveRoleProposalMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof approveRoleProposal>>,
+    ApproveRoleProposalMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return approveRoleProposal(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ApproveRoleProposalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof approveRoleProposal>>
+>;
+
+export type ApproveRoleProposalMutationError = void;
+export type ApproveRoleProposalMutationVariables = { id: string };
+
+/** @summary Öneriyi onayla; rol atanır. Admin–mali birleşimi onay anında yeniden denetlenir (409). */
+export const useApproveRoleProposal = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof approveRoleProposal>>,
+      TError,
+      ApproveRoleProposalMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof approveRoleProposal>>,
+  TError,
+  ApproveRoleProposalMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getApproveRoleProposalMutationOptions(options),
+    queryClient,
+  );
+};
+
+export type rejectRoleProposalResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type rejectRoleProposalResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type rejectRoleProposalResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type rejectRoleProposalResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type rejectRoleProposalResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type rejectRoleProposalResponseSuccess =
+  rejectRoleProposalResponse204 & {
+    headers: Headers;
+  };
+export type rejectRoleProposalResponseError = (
+  | rejectRoleProposalResponse401
+  | rejectRoleProposalResponse403
+  | rejectRoleProposalResponse404
+  | rejectRoleProposalResponse409
+) & {
+  headers: Headers;
+};
+
+export type rejectRoleProposalResponse =
+  rejectRoleProposalResponseSuccess | rejectRoleProposalResponseError;
+
+export const getRejectRoleProposalUrl = (id: string) => {
+  return `/api/role-proposals/${id}/reject`;
+};
+
+/**
+ * @summary Öneriyi reddet (rol atanmaz).
+ */
+export const rejectRoleProposal = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<rejectRoleProposalResponse> => {
+  return customFetch<rejectRoleProposalResponse>(getRejectRoleProposalUrl(id), {
+    ...options,
+    method: 'POST',
+  });
+};
+
+export const getRejectRoleProposalMutationKey = () =>
+  ['rejectRoleProposal'] as const;
+
+export const getRejectRoleProposalMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof rejectRoleProposal>>,
+    TError,
+    RejectRoleProposalMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof rejectRoleProposal>>,
+  TError,
+  RejectRoleProposalMutationVariables,
+  TContext
+> => {
+  const mutationKey = getRejectRoleProposalMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof rejectRoleProposal>>,
+    RejectRoleProposalMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return rejectRoleProposal(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type RejectRoleProposalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof rejectRoleProposal>>
+>;
+
+export type RejectRoleProposalMutationError = void;
+export type RejectRoleProposalMutationVariables = { id: string };
+
+/** @summary Öneriyi reddet (rol atanmaz). */
+export const useRejectRoleProposal = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof rejectRoleProposal>>,
+      TError,
+      RejectRoleProposalMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof rejectRoleProposal>>,
+  TError,
+  RejectRoleProposalMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getRejectRoleProposalMutationOptions(options),
+    queryClient,
+  );
+};
+
+export type withdrawRoleProposalResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type withdrawRoleProposalResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type withdrawRoleProposalResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type withdrawRoleProposalResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type withdrawRoleProposalResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type withdrawRoleProposalResponseSuccess =
+  withdrawRoleProposalResponse204 & {
+    headers: Headers;
+  };
+export type withdrawRoleProposalResponseError = (
+  | withdrawRoleProposalResponse401
+  | withdrawRoleProposalResponse403
+  | withdrawRoleProposalResponse404
+  | withdrawRoleProposalResponse409
+) & {
+  headers: Headers;
+};
+
+export type withdrawRoleProposalResponse =
+  withdrawRoleProposalResponseSuccess | withdrawRoleProposalResponseError;
+
+export const getWithdrawRoleProposalUrl = (id: string) => {
+  return `/api/role-proposals/${id}/withdraw`;
+};
+
+/**
+ * @summary Bekleyen öneriyi geri çek (Admin).
+ */
+export const withdrawRoleProposal = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<withdrawRoleProposalResponse> => {
+  return customFetch<withdrawRoleProposalResponse>(
+    getWithdrawRoleProposalUrl(id),
+    {
+      ...options,
+      method: 'POST',
+    },
+  );
+};
+
+export const getWithdrawRoleProposalMutationKey = () =>
+  ['withdrawRoleProposal'] as const;
+
+export const getWithdrawRoleProposalMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof withdrawRoleProposal>>,
+    TError,
+    WithdrawRoleProposalMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof withdrawRoleProposal>>,
+  TError,
+  WithdrawRoleProposalMutationVariables,
+  TContext
+> => {
+  const mutationKey = getWithdrawRoleProposalMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof withdrawRoleProposal>>,
+    WithdrawRoleProposalMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return withdrawRoleProposal(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type WithdrawRoleProposalMutationResult = NonNullable<
+  Awaited<ReturnType<typeof withdrawRoleProposal>>
+>;
+
+export type WithdrawRoleProposalMutationError = void;
+export type WithdrawRoleProposalMutationVariables = { id: string };
+
+/** @summary Bekleyen öneriyi geri çek (Admin). */
+export const useWithdrawRoleProposal = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof withdrawRoleProposal>>,
+      TError,
+      WithdrawRoleProposalMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof withdrawRoleProposal>>,
+  TError,
+  WithdrawRoleProposalMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getWithdrawRoleProposalMutationOptions(options),
+    queryClient,
+  );
 };

@@ -10,6 +10,12 @@ public enum OtpPurpose
 
     /// <summary>Şifremi unuttum: hesap Active.</summary>
     PasswordReset = 1,
+
+    /// <summary>
+    /// Telefon değişikliği (belge, ilke 10): kod YENİ telefona gider, kodu personel girer. Giriş akışının (ilk giriş / PIN sıfırlama)
+    /// ucundan ASLA başlatılamaz; yalnızca yetkili personelin telefon değiştirme ucu bu amaçla satır açar.
+    /// </summary>
+    PhoneChange = 2,
 }
 
 public enum OtpVerificationOutcome

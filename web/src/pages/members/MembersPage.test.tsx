@@ -95,4 +95,38 @@ describe('Üyeler sayfası', () => {
       0,
     );
   });
+
+  it('telefon değiştirme izni varsa satırda kısayol görünür ve aramayı üye koduyla doldurur', async () => {
+    signInWith([
+      Permissions.MembersRecordsViewAll,
+      Permissions.MembersPhoneChange,
+    ]);
+    server.use(listOf({ ...full, userId: 'user-1' }));
+    server.use(
+      http.get(`${API}/api/users/phone-change-lookup`, () =>
+        HttpResponse.json([]),
+      ),
+    );
+    renderApp('/uyeler');
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole('link', { name: /için telefonu değiştir/ }),
+    );
+    expect(await screen.findByDisplayValue('KOY-001')).toBeInTheDocument();
+  });
+
+  it('telefon değiştirme izni yoksa (Admin) kısayol görünmez', async () => {
+    signInWith([
+      Permissions.MembersRecordsViewAll,
+      Permissions.UsersRolesManage,
+    ]);
+    server.use(listOf({ ...full, userId: 'user-1' }));
+    renderApp('/uyeler');
+
+    await screen.findByText('KOY-001');
+    expect(
+      screen.queryByRole('link', { name: /telefonu değiştir/ }),
+    ).not.toBeInTheDocument();
+  });
 });
