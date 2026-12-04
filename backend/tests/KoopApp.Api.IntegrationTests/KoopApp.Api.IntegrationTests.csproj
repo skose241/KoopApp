@@ -21,6 +21,7 @@
     <!-- Test kimlik doğrulama şeması birim test projesiyle paylaşılır (bağlantı olarak, kopya değil). -->
     <Compile Include="..\KoopApp.Api.Tests\Support\FakeNationalId.cs" Link="Support\FakeNationalId.cs" />
     <Compile Include="..\KoopApp.Api.Tests\Support\MemberWorkbookBuilder.cs" Link="Support\MemberWorkbookBuilder.cs" />
+    <Compile Include="..\KoopApp.Api.Tests\Support\ImportWorkbookBuilders.cs" Link="Support\ImportWorkbookBuilders.cs" />
   </ItemGroup>
 
 </Project>

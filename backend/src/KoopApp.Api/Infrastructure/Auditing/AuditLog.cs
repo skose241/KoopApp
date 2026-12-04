@@ -43,6 +43,12 @@ public static class AuditActions
     public const string Updated = "Updated";
     public const string Deleted = "Deleted";
 
+    // Süt/fiyat (Faz 2; Financial). Tekil Created/Updated kayıtlarına ek olarak GEREKÇEYİ ve eski/yeni değeri tek yerde taşıyan özel olaylar.
+    public const string MilkRecordCorrected = "MilkRecordCorrected";
+    public const string MilkRecordDeleted = "MilkRecordDeleted";
+    public const string MilkImported = "MilkImported";
+    public const string PricesImported = "PricesImported";
+
     /// <summary>Üye Excel içe aktarma özeti (özel olay; bkz. IAuditEvents).</summary>
     public const string MembersImported = "MembersImported";
 
@@ -61,6 +67,9 @@ public static class AuditActions
     // Kullanıcı/rol yönetimi (Technical). Değerlere TC/telefon/ad ASLA yazılmaz; yalnızca kimlikler (Guid) ve rol adı.
     public const string StaffAccountCreated = "StaffAccountCreated";
     public const string RoleAssigned = "RoleAssigned";
+
+    /// <summary>İlk Kurul üyesinin kurulum yapılandırmasıyla (öneri/onay olmadan) atanması.</summary>
+    public const string RoleAssignedByBootstrap = "RoleAssignedByBootstrap";
     public const string RoleRemoved = "RoleRemoved";
     public const string RoleProposed = "RoleProposed";
     public const string RoleProposalApproved = "RoleProposalApproved";

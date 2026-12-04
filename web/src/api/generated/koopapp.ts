@@ -21,17 +21,41 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AddPriceRequest,
   AssignRoleRequest,
   AuthSessionResponse,
+  CancelPriceRequest,
+  CorrectMilkRecordRequest,
+  CreateProductRequest,
   CreateStaffAccountRequest,
+  DeleteMilkRecordRequest,
+  GetMilkDailyParams,
+  GetMilkMonthlyParams,
+  GetMilkMonthlyTotalsParams,
+  GetMyMilkDailyParams,
+  GetMyMilkMonthlyParams,
+  GetPriceAtParams,
+  GetPriceHistoryParams,
+  GetShiftSheetParams,
   ImportMembersBody,
+  ImportMilkBody,
+  ImportPricesBody,
   ListMembersParams,
+  ListMilkRecordsParams,
+  ListProductPricesParams,
+  ListProductsParams,
   ListRoleProposalsParams,
   ListUsersParams,
   LoginRequest,
   LogoutRequest,
   MemberDto,
   MemberImportReport,
+  MilkDailyDto,
+  MilkImportReport,
+  MilkMonthlyDto,
+  MilkMonthlyTotalsDto,
+  MilkRecordDto,
+  MilkRecordPage,
   MyPermissionsResponse,
   OtpRequestAccepted,
   PagedResultOfMemberDto,
@@ -44,13 +68,26 @@ import type {
   PhoneChangeLookupParams,
   PhoneChangeStarted,
   PreviewMemberImportBody,
+  PreviewMilkImportBody,
+  PreviewPriceImportBody,
+  PriceAtDto,
+  PriceDto,
+  PriceHistoryDto,
+  PriceImportReport,
+  ProductDto,
   RefreshRequest,
   RoleAssignmentResult,
   RoleResponse,
+  SaveMilkBatchRequest,
+  SaveMilkBatchResult,
+  SaveSupplierRequest,
   SetPasswordRequest,
+  ShiftSheetDto,
   StartOtpRequest,
   StartPhoneChangeRequest,
+  SupplierDto,
   SystemStatusResponse,
+  UpdateProductRequest,
   UserActiveStatus,
   UserListItem,
   VerifyOtpRequest,
@@ -1523,6 +1560,405 @@ export function useListPermissions<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export type cancelPriceResponse200 = {
+  data: PriceDto;
+  status: 200;
+};
+
+export type cancelPriceResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type cancelPriceResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type cancelPriceResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type cancelPriceResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type cancelPriceResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type cancelPriceResponseSuccess = cancelPriceResponse200 & {
+  headers: Headers;
+};
+export type cancelPriceResponseError = (
+  | cancelPriceResponse400
+  | cancelPriceResponse401
+  | cancelPriceResponse403
+  | cancelPriceResponse404
+  | cancelPriceResponse409
+) & {
+  headers: Headers;
+};
+
+export type cancelPriceResponse =
+  cancelPriceResponseSuccess | cancelPriceResponseError;
+
+export const getCancelPriceUrl = (id: string) => {
+  return `/api/prices/${id}/cancel`;
+};
+
+/**
+ * @summary Yanlış girilen fiyatı gerekçeyle iptal et (satır silinmez; hesaplarda kullanılmaz). Gerekçe zorunlu.
+ */
+export const cancelPrice = async (
+  id: string,
+  cancelPriceRequest: CancelPriceRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<cancelPriceResponse> => {
+  return customFetch<cancelPriceResponse>(getCancelPriceUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(cancelPriceRequest),
+  });
+};
+
+export const getCancelPriceMutationKey = () => ['cancelPrice'] as const;
+
+export const getCancelPriceMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof cancelPrice>>,
+    TError,
+    CancelPriceMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof cancelPrice>>,
+  TError,
+  CancelPriceMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCancelPriceMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof cancelPrice>>,
+    CancelPriceMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return cancelPrice(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CancelPriceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof cancelPrice>>
+>;
+export type CancelPriceMutationBody = CancelPriceRequest;
+export type CancelPriceMutationError = void;
+export type CancelPriceMutationVariables = {
+  id: string;
+  data: CancelPriceRequest;
+};
+
+/** @summary Yanlış girilen fiyatı gerekçeyle iptal et (satır silinmez; hesaplarda kullanılmaz). Gerekçe zorunlu. */
+export const useCancelPrice = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof cancelPrice>>,
+      TError,
+      CancelPriceMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof cancelPrice>>,
+  TError,
+  CancelPriceMutationVariables,
+  TContext
+> => {
+  return useMutation(getCancelPriceMutationOptions(options), queryClient);
+};
+
+export type previewPriceImportResponse200 = {
+  data: PriceImportReport;
+  status: 200;
+};
+
+export type previewPriceImportResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type previewPriceImportResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type previewPriceImportResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type previewPriceImportResponseSuccess =
+  previewPriceImportResponse200 & {
+    headers: Headers;
+  };
+export type previewPriceImportResponseError = (
+  | previewPriceImportResponse400
+  | previewPriceImportResponse401
+  | previewPriceImportResponse403
+) & {
+  headers: Headers;
+};
+
+export type previewPriceImportResponse =
+  previewPriceImportResponseSuccess | previewPriceImportResponseError;
+
+export const getPreviewPriceImportUrl = () => {
+  return `/api/prices/import/preview`;
+};
+
+/**
+ * @summary Fiyat Excel'i önizleme: hiçbir şey yazmaz; satır satır Create/Unchanged/Error, 'yeni ürün oluşturulacak' bayrağı, hata/uyarılar.
+ */
+export const previewPriceImport = async (
+  previewPriceImportBody: PreviewPriceImportBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<previewPriceImportResponse> => {
+  const formData = new FormData();
+  formData.append(`file`, previewPriceImportBody.file);
+
+  return customFetch<previewPriceImportResponse>(getPreviewPriceImportUrl(), {
+    ...options,
+    method: 'POST',
+    body: formData,
+  });
+};
+
+export const getPreviewPriceImportMutationKey = () =>
+  ['previewPriceImport'] as const;
+
+export const getPreviewPriceImportMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewPriceImport>>,
+    TError,
+    PreviewPriceImportMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewPriceImport>>,
+  TError,
+  PreviewPriceImportMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPreviewPriceImportMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewPriceImport>>,
+    PreviewPriceImportMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return previewPriceImport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PreviewPriceImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewPriceImport>>
+>;
+export type PreviewPriceImportMutationBody = PreviewPriceImportBody;
+export type PreviewPriceImportMutationError = void;
+export type PreviewPriceImportMutationVariables = {
+  data: PreviewPriceImportBody;
+};
+
+/** @summary Fiyat Excel'i önizleme: hiçbir şey yazmaz; satır satır Create/Unchanged/Error, 'yeni ürün oluşturulacak' bayrağı, hata/uyarılar. */
+export const usePreviewPriceImport = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof previewPriceImport>>,
+      TError,
+      PreviewPriceImportMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof previewPriceImport>>,
+  TError,
+  PreviewPriceImportMutationVariables,
+  TContext
+> => {
+  return useMutation(
+    getPreviewPriceImportMutationOptions(options),
+    queryClient,
+  );
+};
+
+export type importPricesResponse200 = {
+  data: PriceImportReport;
+  status: 200;
+};
+
+export type importPricesResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type importPricesResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type importPricesResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type importPricesResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type importPricesResponseSuccess = importPricesResponse200 & {
+  headers: Headers;
+};
+export type importPricesResponseError = (
+  | importPricesResponse400
+  | importPricesResponse401
+  | importPricesResponse403
+  | importPricesResponse409
+) & {
+  headers: Headers;
+};
+
+export type importPricesResponse =
+  importPricesResponseSuccess | importPricesResponseError;
+
+export const getImportPricesUrl = () => {
+  return `/api/prices/import`;
+};
+
+/**
+ * @summary Fiyat Excel'ini uygula. Tek satırda bile hata varsa hiçbir şey yazılmaz (200 + applied=false). Tekrar yüklenebilir: aynı değer atlanır, farklı değer hata.
+ */
+export const importPrices = async (
+  importPricesBody: ImportPricesBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<importPricesResponse> => {
+  const formData = new FormData();
+  formData.append(`file`, importPricesBody.file);
+
+  return customFetch<importPricesResponse>(getImportPricesUrl(), {
+    ...options,
+    method: 'POST',
+    body: formData,
+  });
+};
+
+export const getImportPricesMutationKey = () => ['importPrices'] as const;
+
+export const getImportPricesMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importPrices>>,
+    TError,
+    ImportPricesMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof importPrices>>,
+  TError,
+  ImportPricesMutationVariables,
+  TContext
+> => {
+  const mutationKey = getImportPricesMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof importPrices>>,
+    ImportPricesMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return importPrices(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ImportPricesMutationResult = NonNullable<
+  Awaited<ReturnType<typeof importPrices>>
+>;
+export type ImportPricesMutationBody = ImportPricesBody;
+export type ImportPricesMutationError = void;
+export type ImportPricesMutationVariables = { data: ImportPricesBody };
+
+/** @summary Fiyat Excel'ini uygula. Tek satırda bile hata varsa hiçbir şey yazılmaz (200 + applied=false). Tekrar yüklenebilir: aynı değer atlanır, farklı değer hata. */
+export const useImportPrices = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof importPrices>>,
+      TError,
+      ImportPricesMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof importPrices>>,
+  TError,
+  ImportPricesMutationVariables,
+  TContext
+> => {
+  return useMutation(getImportPricesMutationOptions(options), queryClient);
+};
 
 export type getMyPermissionsResponse200 = {
   data: MyPermissionsResponse;
@@ -4586,3 +5022,3905 @@ export const useWithdrawRoleProposal = <TError = void, TContext = unknown>(
     queryClient,
   );
 };
+
+export type listProductsResponse200 = {
+  data: ProductDto[];
+  status: 200;
+};
+
+export type listProductsResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type listProductsResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type listProductsResponseSuccess = listProductsResponse200 & {
+  headers: Headers;
+};
+export type listProductsResponseError = (
+  listProductsResponse401 | listProductsResponse403
+) & {
+  headers: Headers;
+};
+
+export type listProductsResponse =
+  listProductsResponseSuccess | listProductsResponseError;
+
+export const getListProductsUrl = (params?: ListProductsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/products?${stringifiedParams}`
+    : `/api/products`;
+};
+
+/**
+ * @summary Ürün listesi + bugün geçerli fiyat. Pasif ürünler yalnızca fiyat girme izni olana (includeInactive=true) gösterilir.
+ */
+export const listProducts = async (
+  params?: ListProductsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listProductsResponse> => {
+  return customFetch<listProductsResponse>(getListProductsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListProductsQueryKey = (params?: ListProductsParams) => {
+  return [`/api/products`, ...(params ? [params] : [])] as const;
+};
+
+export const getListProductsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listProducts>>,
+  TError = void,
+>(
+  params?: ListProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListProductsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listProducts>>> = ({
+    signal,
+  }) => listProducts(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listProducts>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListProductsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listProducts>>
+>;
+export type ListProductsQueryError = void;
+
+/** @summary Ürün listesi + bugün geçerli fiyat. Pasif ürünler yalnızca fiyat girme izni olana (includeInactive=true) gösterilir. */
+export function useListProducts<
+  TData = Awaited<ReturnType<typeof listProducts>>,
+  TError = void,
+>(
+  params: undefined | ListProductsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listProducts>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProducts>>,
+          TError,
+          Awaited<ReturnType<typeof listProducts>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Ürün listesi + bugün geçerli fiyat. Pasif ürünler yalnızca fiyat girme izni olana (includeInactive=true) gösterilir. */
+export function useListProducts<
+  TData = Awaited<ReturnType<typeof listProducts>>,
+  TError = void,
+>(
+  params?: ListProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listProducts>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProducts>>,
+          TError,
+          Awaited<ReturnType<typeof listProducts>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Ürün listesi + bugün geçerli fiyat. Pasif ürünler yalnızca fiyat girme izni olana (includeInactive=true) gösterilir. */
+export function useListProducts<
+  TData = Awaited<ReturnType<typeof listProducts>>,
+  TError = void,
+>(
+  params?: ListProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Ürün listesi + bugün geçerli fiyat. Pasif ürünler yalnızca fiyat girme izni olana (includeInactive=true) gösterilir. */
+export function useListProducts<
+  TData = Awaited<ReturnType<typeof listProducts>>,
+  TError = void,
+>(
+  params?: ListProductsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listProducts>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getListProductsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type createProductResponse201 = {
+  data: ProductDto;
+  status: 201;
+};
+
+export type createProductResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type createProductResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type createProductResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type createProductResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type createProductResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type createProductResponseSuccess = createProductResponse201 & {
+  headers: Headers;
+};
+export type createProductResponseError = (
+  | createProductResponse400
+  | createProductResponse401
+  | createProductResponse403
+  | createProductResponse404
+  | createProductResponse409
+) & {
+  headers: Headers;
+};
+
+export type createProductResponse =
+  createProductResponseSuccess | createProductResponseError;
+
+export const getCreateProductUrl = () => {
+  return `/api/products`;
+};
+
+/**
+ * @summary Ürün ekle. Birim kategoriden türetilir; süt ürünü eklenemez (sistemde tek ve sabit).
+ */
+export const createProduct = async (
+  createProductRequest: CreateProductRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createProductResponse> => {
+  return customFetch<createProductResponse>(getCreateProductUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(createProductRequest),
+  });
+};
+
+export const getCreateProductMutationKey = () => ['createProduct'] as const;
+
+export const getCreateProductMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createProduct>>,
+    TError,
+    CreateProductMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createProduct>>,
+  TError,
+  CreateProductMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateProductMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createProduct>>,
+    CreateProductMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createProduct(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateProductMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createProduct>>
+>;
+export type CreateProductMutationBody = CreateProductRequest;
+export type CreateProductMutationError = void;
+export type CreateProductMutationVariables = { data: CreateProductRequest };
+
+/** @summary Ürün ekle. Birim kategoriden türetilir; süt ürünü eklenemez (sistemde tek ve sabit). */
+export const useCreateProduct = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createProduct>>,
+      TError,
+      CreateProductMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createProduct>>,
+  TError,
+  CreateProductMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateProductMutationOptions(options), queryClient);
+};
+
+export type listProductPricesResponse200 = {
+  data: PriceDto[];
+  status: 200;
+};
+
+export type listProductPricesResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type listProductPricesResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type listProductPricesResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type listProductPricesResponseSuccess = listProductPricesResponse200 & {
+  headers: Headers;
+};
+export type listProductPricesResponseError = (
+  | listProductPricesResponse401
+  | listProductPricesResponse403
+  | listProductPricesResponse404
+) & {
+  headers: Headers;
+};
+
+export type listProductPricesResponse =
+  listProductPricesResponseSuccess | listProductPricesResponseError;
+
+export const getListProductPricesUrl = (
+  id: string,
+  params?: ListProductPricesParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/products/${id}/prices?${stringifiedParams}`
+    : `/api/products/${id}/prices`;
+};
+
+/**
+ * @summary Ürünün fiyat geçmişi (yeniden eskiye). İptal gerekçesi ve işlemi yapan kişi yalnızca fiyat girme izni olana gelir.
+ */
+export const listProductPrices = async (
+  id: string,
+  params?: ListProductPricesParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listProductPricesResponse> => {
+  return customFetch<listProductPricesResponse>(
+    getListProductPricesUrl(id, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export const getListProductPricesQueryKey = (
+  id: string,
+  params?: ListProductPricesParams,
+) => {
+  return [`/api/products/${id}/prices`, ...(params ? [params] : [])] as const;
+};
+
+export const getListProductPricesQueryOptions = <
+  TData = Awaited<ReturnType<typeof listProductPrices>>,
+  TError = void,
+>(
+  id: string,
+  params?: ListProductPricesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listProductPrices>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getListProductPricesQueryKey(id, params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof listProductPrices>>
+  > = ({ signal }) =>
+    listProductPrices(id, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof listProductPrices>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListProductPricesQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listProductPrices>>
+>;
+export type ListProductPricesQueryError = void;
+
+/** @summary Ürünün fiyat geçmişi (yeniden eskiye). İptal gerekçesi ve işlemi yapan kişi yalnızca fiyat girme izni olana gelir. */
+export function useListProductPrices<
+  TData = Awaited<ReturnType<typeof listProductPrices>>,
+  TError = void,
+>(
+  id: string,
+  params: undefined | ListProductPricesParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listProductPrices>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProductPrices>>,
+          TError,
+          Awaited<ReturnType<typeof listProductPrices>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Ürünün fiyat geçmişi (yeniden eskiye). İptal gerekçesi ve işlemi yapan kişi yalnızca fiyat girme izni olana gelir. */
+export function useListProductPrices<
+  TData = Awaited<ReturnType<typeof listProductPrices>>,
+  TError = void,
+>(
+  id: string,
+  params?: ListProductPricesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listProductPrices>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listProductPrices>>,
+          TError,
+          Awaited<ReturnType<typeof listProductPrices>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Ürünün fiyat geçmişi (yeniden eskiye). İptal gerekçesi ve işlemi yapan kişi yalnızca fiyat girme izni olana gelir. */
+export function useListProductPrices<
+  TData = Awaited<ReturnType<typeof listProductPrices>>,
+  TError = void,
+>(
+  id: string,
+  params?: ListProductPricesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listProductPrices>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Ürünün fiyat geçmişi (yeniden eskiye). İptal gerekçesi ve işlemi yapan kişi yalnızca fiyat girme izni olana gelir. */
+export function useListProductPrices<
+  TData = Awaited<ReturnType<typeof listProductPrices>>,
+  TError = void,
+>(
+  id: string,
+  params?: ListProductPricesParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listProductPrices>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getListProductPricesQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type addPriceResponse201 = {
+  data: PriceDto;
+  status: 201;
+};
+
+export type addPriceResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type addPriceResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type addPriceResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type addPriceResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type addPriceResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type addPriceResponseSuccess = addPriceResponse201 & {
+  headers: Headers;
+};
+export type addPriceResponseError = (
+  | addPriceResponse400
+  | addPriceResponse401
+  | addPriceResponse403
+  | addPriceResponse404
+  | addPriceResponse409
+) & {
+  headers: Headers;
+};
+
+export type addPriceResponse = addPriceResponseSuccess | addPriceResponseError;
+
+export const getAddPriceUrl = (id: string) => {
+  return `/api/products/${id}/prices`;
+};
+
+/**
+ * @summary Fiyat ekle (yeni satır; üzerine yazılmaz). İleri tarih serbest. Aynı ürün+tarih için geçerli fiyat varsa 409 price_exists.
+ */
+export const addPrice = async (
+  id: string,
+  addPriceRequest: AddPriceRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<addPriceResponse> => {
+  return customFetch<addPriceResponse>(getAddPriceUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(addPriceRequest),
+  });
+};
+
+export const getAddPriceMutationKey = () => ['addPrice'] as const;
+
+export const getAddPriceMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof addPrice>>,
+    TError,
+    AddPriceMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof addPrice>>,
+  TError,
+  AddPriceMutationVariables,
+  TContext
+> => {
+  const mutationKey = getAddPriceMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof addPrice>>,
+    AddPriceMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return addPrice(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type AddPriceMutationResult = NonNullable<
+  Awaited<ReturnType<typeof addPrice>>
+>;
+export type AddPriceMutationBody = AddPriceRequest;
+export type AddPriceMutationError = void;
+export type AddPriceMutationVariables = { id: string; data: AddPriceRequest };
+
+/** @summary Fiyat ekle (yeni satır; üzerine yazılmaz). İleri tarih serbest. Aynı ürün+tarih için geçerli fiyat varsa 409 price_exists. */
+export const useAddPrice = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof addPrice>>,
+      TError,
+      AddPriceMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof addPrice>>,
+  TError,
+  AddPriceMutationVariables,
+  TContext
+> => {
+  return useMutation(getAddPriceMutationOptions(options), queryClient);
+};
+
+export type getPriceAtResponse200 = {
+  data: PriceAtDto;
+  status: 200;
+};
+
+export type getPriceAtResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getPriceAtResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getPriceAtResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type getPriceAtResponseSuccess = getPriceAtResponse200 & {
+  headers: Headers;
+};
+export type getPriceAtResponseError = (
+  getPriceAtResponse401 | getPriceAtResponse403 | getPriceAtResponse404
+) & {
+  headers: Headers;
+};
+
+export type getPriceAtResponse =
+  getPriceAtResponseSuccess | getPriceAtResponseError;
+
+export const getGetPriceAtUrl = (id: string, params?: GetPriceAtParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/products/${id}/prices/at?${stringifiedParams}`
+    : `/api/products/${id}/prices/at`;
+};
+
+/**
+ * @summary Belirli tarihte geçerli fiyat (date verilmezse bugün). Fiyat tanımlı değilse unitPrice null döner.
+ */
+export const getPriceAt = async (
+  id: string,
+  params?: GetPriceAtParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getPriceAtResponse> => {
+  return customFetch<getPriceAtResponse>(getGetPriceAtUrl(id, params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetPriceAtQueryKey = (
+  id: string,
+  params?: GetPriceAtParams,
+) => {
+  return [
+    `/api/products/${id}/prices/at`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetPriceAtQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPriceAt>>,
+  TError = void,
+>(
+  id: string,
+  params?: GetPriceAtParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPriceAt>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetPriceAtQueryKey(id, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPriceAt>>> = ({
+    signal,
+  }) => getPriceAt(id, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPriceAt>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPriceAtQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPriceAt>>
+>;
+export type GetPriceAtQueryError = void;
+
+/** @summary Belirli tarihte geçerli fiyat (date verilmezse bugün). Fiyat tanımlı değilse unitPrice null döner. */
+export function useGetPriceAt<
+  TData = Awaited<ReturnType<typeof getPriceAt>>,
+  TError = void,
+>(
+  id: string,
+  params: undefined | GetPriceAtParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPriceAt>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPriceAt>>,
+          TError,
+          Awaited<ReturnType<typeof getPriceAt>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Belirli tarihte geçerli fiyat (date verilmezse bugün). Fiyat tanımlı değilse unitPrice null döner. */
+export function useGetPriceAt<
+  TData = Awaited<ReturnType<typeof getPriceAt>>,
+  TError = void,
+>(
+  id: string,
+  params?: GetPriceAtParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPriceAt>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPriceAt>>,
+          TError,
+          Awaited<ReturnType<typeof getPriceAt>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Belirli tarihte geçerli fiyat (date verilmezse bugün). Fiyat tanımlı değilse unitPrice null döner. */
+export function useGetPriceAt<
+  TData = Awaited<ReturnType<typeof getPriceAt>>,
+  TError = void,
+>(
+  id: string,
+  params?: GetPriceAtParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPriceAt>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Belirli tarihte geçerli fiyat (date verilmezse bugün). Fiyat tanımlı değilse unitPrice null döner. */
+export function useGetPriceAt<
+  TData = Awaited<ReturnType<typeof getPriceAt>>,
+  TError = void,
+>(
+  id: string,
+  params?: GetPriceAtParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getPriceAt>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetPriceAtQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type getPriceHistoryResponse200 = {
+  data: PriceHistoryDto;
+  status: 200;
+};
+
+export type getPriceHistoryResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type getPriceHistoryResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getPriceHistoryResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getPriceHistoryResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type getPriceHistoryResponseSuccess = getPriceHistoryResponse200 & {
+  headers: Headers;
+};
+export type getPriceHistoryResponseError = (
+  | getPriceHistoryResponse400
+  | getPriceHistoryResponse401
+  | getPriceHistoryResponse403
+  | getPriceHistoryResponse404
+) & {
+  headers: Headers;
+};
+
+export type getPriceHistoryResponse =
+  getPriceHistoryResponseSuccess | getPriceHistoryResponseError;
+
+export const getGetPriceHistoryUrl = (
+  id: string,
+  params: GetPriceHistoryParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/products/${id}/price-history?${stringifiedParams}`
+    : `/api/products/${id}/price-history`;
+};
+
+/**
+ * @summary Grafik için tarih aralıklı fiyat serisi (aralık başındaki geçerli fiyat dahil; iptal edilenler hariç).
+ */
+export const getPriceHistory = async (
+  id: string,
+  params: GetPriceHistoryParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getPriceHistoryResponse> => {
+  return customFetch<getPriceHistoryResponse>(
+    getGetPriceHistoryUrl(id, params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export const getGetPriceHistoryQueryKey = (
+  id: string,
+  params?: GetPriceHistoryParams,
+) => {
+  return [
+    `/api/products/${id}/price-history`,
+    ...(params ? [params] : []),
+  ] as const;
+};
+
+export const getGetPriceHistoryQueryOptions = <
+  TData = Awaited<ReturnType<typeof getPriceHistory>>,
+  TError = void,
+>(
+  id: string,
+  params: GetPriceHistoryParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getPriceHistory>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetPriceHistoryQueryKey(id, params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getPriceHistory>>> = ({
+    signal,
+  }) => getPriceHistory(id, params, { signal, ...requestOptions });
+
+  return {
+    queryKey,
+    queryFn,
+    enabled: id !== null && id !== undefined,
+    ...queryOptions,
+  } as UseQueryOptions<
+    Awaited<ReturnType<typeof getPriceHistory>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetPriceHistoryQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getPriceHistory>>
+>;
+export type GetPriceHistoryQueryError = void;
+
+/** @summary Grafik için tarih aralıklı fiyat serisi (aralık başındaki geçerli fiyat dahil; iptal edilenler hariç). */
+export function useGetPriceHistory<
+  TData = Awaited<ReturnType<typeof getPriceHistory>>,
+  TError = void,
+>(
+  id: string,
+  params: GetPriceHistoryParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getPriceHistory>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPriceHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getPriceHistory>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Grafik için tarih aralıklı fiyat serisi (aralık başındaki geçerli fiyat dahil; iptal edilenler hariç). */
+export function useGetPriceHistory<
+  TData = Awaited<ReturnType<typeof getPriceHistory>>,
+  TError = void,
+>(
+  id: string,
+  params: GetPriceHistoryParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getPriceHistory>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getPriceHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getPriceHistory>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Grafik için tarih aralıklı fiyat serisi (aralık başındaki geçerli fiyat dahil; iptal edilenler hariç). */
+export function useGetPriceHistory<
+  TData = Awaited<ReturnType<typeof getPriceHistory>>,
+  TError = void,
+>(
+  id: string,
+  params: GetPriceHistoryParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getPriceHistory>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Grafik için tarih aralıklı fiyat serisi (aralık başındaki geçerli fiyat dahil; iptal edilenler hariç). */
+export function useGetPriceHistory<
+  TData = Awaited<ReturnType<typeof getPriceHistory>>,
+  TError = void,
+>(
+  id: string,
+  params: GetPriceHistoryParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getPriceHistory>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetPriceHistoryQueryOptions(id, params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type updateProductResponse200 = {
+  data: ProductDto;
+  status: 200;
+};
+
+export type updateProductResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type updateProductResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type updateProductResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type updateProductResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type updateProductResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type updateProductResponseSuccess = updateProductResponse200 & {
+  headers: Headers;
+};
+export type updateProductResponseError = (
+  | updateProductResponse400
+  | updateProductResponse401
+  | updateProductResponse403
+  | updateProductResponse404
+  | updateProductResponse409
+) & {
+  headers: Headers;
+};
+
+export type updateProductResponse =
+  updateProductResponseSuccess | updateProductResponseError;
+
+export const getUpdateProductUrl = (id: string) => {
+  return `/api/products/${id}`;
+};
+
+/**
+ * @summary Ürün adı, firması ve aktif/pasif durumunu düzenle (kod, kategori, birim değişmez). Süt pasifleştirilemez.
+ */
+export const updateProduct = async (
+  id: string,
+  updateProductRequest: UpdateProductRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateProductResponse> => {
+  return customFetch<updateProductResponse>(getUpdateProductUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(updateProductRequest),
+  });
+};
+
+export const getUpdateProductMutationKey = () => ['updateProduct'] as const;
+
+export const getUpdateProductMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateProduct>>,
+    TError,
+    UpdateProductMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateProduct>>,
+  TError,
+  UpdateProductMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateProductMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateProduct>>,
+    UpdateProductMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateProduct(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateProductMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateProduct>>
+>;
+export type UpdateProductMutationBody = UpdateProductRequest;
+export type UpdateProductMutationError = void;
+export type UpdateProductMutationVariables = {
+  id: string;
+  data: UpdateProductRequest;
+};
+
+/** @summary Ürün adı, firması ve aktif/pasif durumunu düzenle (kod, kategori, birim değişmez). Süt pasifleştirilemez. */
+export const useUpdateProduct = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateProduct>>,
+      TError,
+      UpdateProductMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateProduct>>,
+  TError,
+  UpdateProductMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateProductMutationOptions(options), queryClient);
+};
+
+export type listSuppliersResponse200 = {
+  data: SupplierDto[];
+  status: 200;
+};
+
+export type listSuppliersResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type listSuppliersResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type listSuppliersResponseSuccess = listSuppliersResponse200 & {
+  headers: Headers;
+};
+export type listSuppliersResponseError = (
+  listSuppliersResponse401 | listSuppliersResponse403
+) & {
+  headers: Headers;
+};
+
+export type listSuppliersResponse =
+  listSuppliersResponseSuccess | listSuppliersResponseError;
+
+export const getListSuppliersUrl = () => {
+  return `/api/suppliers`;
+};
+
+/**
+ * @summary Firma/sözleşme listesi.
+ */
+export const listSuppliers = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listSuppliersResponse> => {
+  return customFetch<listSuppliersResponse>(getListSuppliersUrl(), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListSuppliersQueryKey = () => {
+  return [`/api/suppliers`] as const;
+};
+
+export const getListSuppliersQueryOptions = <
+  TData = Awaited<ReturnType<typeof listSuppliers>>,
+  TError = void,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof listSuppliers>>, TError, TData>
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListSuppliersQueryKey();
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listSuppliers>>> = ({
+    signal,
+  }) => listSuppliers({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listSuppliers>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListSuppliersQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listSuppliers>>
+>;
+export type ListSuppliersQueryError = void;
+
+/** @summary Firma/sözleşme listesi. */
+export function useListSuppliers<
+  TData = Awaited<ReturnType<typeof listSuppliers>>,
+  TError = void,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSuppliers>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSuppliers>>,
+          TError,
+          Awaited<ReturnType<typeof listSuppliers>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Firma/sözleşme listesi. */
+export function useListSuppliers<
+  TData = Awaited<ReturnType<typeof listSuppliers>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSuppliers>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listSuppliers>>,
+          TError,
+          Awaited<ReturnType<typeof listSuppliers>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Firma/sözleşme listesi. */
+export function useListSuppliers<
+  TData = Awaited<ReturnType<typeof listSuppliers>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSuppliers>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Firma/sözleşme listesi. */
+export function useListSuppliers<
+  TData = Awaited<ReturnType<typeof listSuppliers>>,
+  TError = void,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof listSuppliers>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getListSuppliersQueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type createSupplierResponse201 = {
+  data: SupplierDto;
+  status: 201;
+};
+
+export type createSupplierResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type createSupplierResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type createSupplierResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type createSupplierResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type createSupplierResponseSuccess = createSupplierResponse201 & {
+  headers: Headers;
+};
+export type createSupplierResponseError = (
+  | createSupplierResponse400
+  | createSupplierResponse401
+  | createSupplierResponse403
+  | createSupplierResponse409
+) & {
+  headers: Headers;
+};
+
+export type createSupplierResponse =
+  createSupplierResponseSuccess | createSupplierResponseError;
+
+export const getCreateSupplierUrl = () => {
+  return `/api/suppliers`;
+};
+
+/**
+ * @summary Firma/sözleşme ekle.
+ */
+export const createSupplier = async (
+  saveSupplierRequest: SaveSupplierRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<createSupplierResponse> => {
+  return customFetch<createSupplierResponse>(getCreateSupplierUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(saveSupplierRequest),
+  });
+};
+
+export const getCreateSupplierMutationKey = () => ['createSupplier'] as const;
+
+export const getCreateSupplierMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof createSupplier>>,
+    TError,
+    CreateSupplierMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof createSupplier>>,
+  TError,
+  CreateSupplierMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCreateSupplierMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof createSupplier>>,
+    CreateSupplierMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return createSupplier(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CreateSupplierMutationResult = NonNullable<
+  Awaited<ReturnType<typeof createSupplier>>
+>;
+export type CreateSupplierMutationBody = SaveSupplierRequest;
+export type CreateSupplierMutationError = void;
+export type CreateSupplierMutationVariables = { data: SaveSupplierRequest };
+
+/** @summary Firma/sözleşme ekle. */
+export const useCreateSupplier = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof createSupplier>>,
+      TError,
+      CreateSupplierMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof createSupplier>>,
+  TError,
+  CreateSupplierMutationVariables,
+  TContext
+> => {
+  return useMutation(getCreateSupplierMutationOptions(options), queryClient);
+};
+
+export type updateSupplierResponse200 = {
+  data: SupplierDto;
+  status: 200;
+};
+
+export type updateSupplierResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type updateSupplierResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type updateSupplierResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type updateSupplierResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type updateSupplierResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type updateSupplierResponseSuccess = updateSupplierResponse200 & {
+  headers: Headers;
+};
+export type updateSupplierResponseError = (
+  | updateSupplierResponse400
+  | updateSupplierResponse401
+  | updateSupplierResponse403
+  | updateSupplierResponse404
+  | updateSupplierResponse409
+) & {
+  headers: Headers;
+};
+
+export type updateSupplierResponse =
+  updateSupplierResponseSuccess | updateSupplierResponseError;
+
+export const getUpdateSupplierUrl = (id: string) => {
+  return `/api/suppliers/${id}`;
+};
+
+/**
+ * @summary Firma/sözleşme düzenle.
+ */
+export const updateSupplier = async (
+  id: string,
+  saveSupplierRequest: SaveSupplierRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<updateSupplierResponse> => {
+  return customFetch<updateSupplierResponse>(getUpdateSupplierUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(saveSupplierRequest),
+  });
+};
+
+export const getUpdateSupplierMutationKey = () => ['updateSupplier'] as const;
+
+export const getUpdateSupplierMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof updateSupplier>>,
+    TError,
+    UpdateSupplierMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof updateSupplier>>,
+  TError,
+  UpdateSupplierMutationVariables,
+  TContext
+> => {
+  const mutationKey = getUpdateSupplierMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof updateSupplier>>,
+    UpdateSupplierMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return updateSupplier(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type UpdateSupplierMutationResult = NonNullable<
+  Awaited<ReturnType<typeof updateSupplier>>
+>;
+export type UpdateSupplierMutationBody = SaveSupplierRequest;
+export type UpdateSupplierMutationError = void;
+export type UpdateSupplierMutationVariables = {
+  id: string;
+  data: SaveSupplierRequest;
+};
+
+/** @summary Firma/sözleşme düzenle. */
+export const useUpdateSupplier = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof updateSupplier>>,
+      TError,
+      UpdateSupplierMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof updateSupplier>>,
+  TError,
+  UpdateSupplierMutationVariables,
+  TContext
+> => {
+  return useMutation(getUpdateSupplierMutationOptions(options), queryClient);
+};
+
+export type deleteSupplierResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteSupplierResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type deleteSupplierResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type deleteSupplierResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type deleteSupplierResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type deleteSupplierResponseSuccess = deleteSupplierResponse204 & {
+  headers: Headers;
+};
+export type deleteSupplierResponseError = (
+  | deleteSupplierResponse401
+  | deleteSupplierResponse403
+  | deleteSupplierResponse404
+  | deleteSupplierResponse409
+) & {
+  headers: Headers;
+};
+
+export type deleteSupplierResponse =
+  deleteSupplierResponseSuccess | deleteSupplierResponseError;
+
+export const getDeleteSupplierUrl = (id: string) => {
+  return `/api/suppliers/${id}`;
+};
+
+/**
+ * @summary Firmayı sil (hiçbir ürüne bağlı değilse; aksi halde 409 supplier_in_use).
+ */
+export const deleteSupplier = async (
+  id: string,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteSupplierResponse> => {
+  return customFetch<deleteSupplierResponse>(getDeleteSupplierUrl(id), {
+    ...options,
+    method: 'DELETE',
+  });
+};
+
+export const getDeleteSupplierMutationKey = () => ['deleteSupplier'] as const;
+
+export const getDeleteSupplierMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteSupplier>>,
+    TError,
+    DeleteSupplierMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteSupplier>>,
+  TError,
+  DeleteSupplierMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteSupplierMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteSupplier>>,
+    DeleteSupplierMutationVariables
+  > = (props) => {
+    const { id } = props ?? {};
+
+    return deleteSupplier(id, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteSupplierMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteSupplier>>
+>;
+
+export type DeleteSupplierMutationError = void;
+export type DeleteSupplierMutationVariables = { id: string };
+
+/** @summary Firmayı sil (hiçbir ürüne bağlı değilse; aksi halde 409 supplier_in_use). */
+export const useDeleteSupplier = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteSupplier>>,
+      TError,
+      DeleteSupplierMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteSupplier>>,
+  TError,
+  DeleteSupplierMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteSupplierMutationOptions(options), queryClient);
+};
+
+export type getShiftSheetResponse200 = {
+  data: ShiftSheetDto;
+  status: 200;
+};
+
+export type getShiftSheetResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type getShiftSheetResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getShiftSheetResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getShiftSheetResponseSuccess = getShiftSheetResponse200 & {
+  headers: Headers;
+};
+export type getShiftSheetResponseError = (
+  getShiftSheetResponse400 | getShiftSheetResponse401 | getShiftSheetResponse403
+) & {
+  headers: Headers;
+};
+
+export type getShiftSheetResponse =
+  getShiftSheetResponseSuccess | getShiftSheetResponseError;
+
+export const getGetShiftSheetUrl = (params: GetShiftSheetParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/milk/shift-sheet?${stringifiedParams}`
+    : `/api/milk/shift-sheet`;
+};
+
+/**
+ * @summary Vardiya tablosu: tarih + vardiya için AKTİF üyeler (ad, üye kodu; TC/telefon yok) ve varsa mevcut kayıtları.
+ */
+export const getShiftSheet = async (
+  params: GetShiftSheetParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getShiftSheetResponse> => {
+  return customFetch<getShiftSheetResponse>(getGetShiftSheetUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetShiftSheetQueryKey = (params?: GetShiftSheetParams) => {
+  return [`/api/milk/shift-sheet`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetShiftSheetQueryOptions = <
+  TData = Awaited<ReturnType<typeof getShiftSheet>>,
+  TError = void,
+>(
+  params: GetShiftSheetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShiftSheet>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetShiftSheetQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getShiftSheet>>> = ({
+    signal,
+  }) => getShiftSheet(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getShiftSheet>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetShiftSheetQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getShiftSheet>>
+>;
+export type GetShiftSheetQueryError = void;
+
+/** @summary Vardiya tablosu: tarih + vardiya için AKTİF üyeler (ad, üye kodu; TC/telefon yok) ve varsa mevcut kayıtları. */
+export function useGetShiftSheet<
+  TData = Awaited<ReturnType<typeof getShiftSheet>>,
+  TError = void,
+>(
+  params: GetShiftSheetParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShiftSheet>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShiftSheet>>,
+          TError,
+          Awaited<ReturnType<typeof getShiftSheet>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Vardiya tablosu: tarih + vardiya için AKTİF üyeler (ad, üye kodu; TC/telefon yok) ve varsa mevcut kayıtları. */
+export function useGetShiftSheet<
+  TData = Awaited<ReturnType<typeof getShiftSheet>>,
+  TError = void,
+>(
+  params: GetShiftSheetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShiftSheet>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getShiftSheet>>,
+          TError,
+          Awaited<ReturnType<typeof getShiftSheet>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Vardiya tablosu: tarih + vardiya için AKTİF üyeler (ad, üye kodu; TC/telefon yok) ve varsa mevcut kayıtları. */
+export function useGetShiftSheet<
+  TData = Awaited<ReturnType<typeof getShiftSheet>>,
+  TError = void,
+>(
+  params: GetShiftSheetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShiftSheet>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Vardiya tablosu: tarih + vardiya için AKTİF üyeler (ad, üye kodu; TC/telefon yok) ve varsa mevcut kayıtları. */
+export function useGetShiftSheet<
+  TData = Awaited<ReturnType<typeof getShiftSheet>>,
+  TError = void,
+>(
+  params: GetShiftSheetParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getShiftSheet>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetShiftSheetQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type saveMilkBatchResponse200 = {
+  data: SaveMilkBatchResult;
+  status: 200;
+};
+
+export type saveMilkBatchResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type saveMilkBatchResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type saveMilkBatchResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type saveMilkBatchResponseSuccess = saveMilkBatchResponse200 & {
+  headers: Headers;
+};
+export type saveMilkBatchResponseError = (
+  saveMilkBatchResponse400 | saveMilkBatchResponse401 | saveMilkBatchResponse403
+) & {
+  headers: Headers;
+};
+
+export type saveMilkBatchResponse =
+  saveMilkBatchResponseSuccess | saveMilkBatchResponseError;
+
+export const getSaveMilkBatchUrl = () => {
+  return `/api/milk/records/batch`;
+};
+
+/**
+ * @summary Toplu süt kaydı (vardiya tablosu / mobil eşitleme). SATIR BAZLI sonuç döner: geçerli satırlar kaydedilir, hatalı satırlar nedeniyle reddedilir; aynı clientRecordId tekrar gelirse yeniden yazılmaz, ilk sonuç döner (alreadySaved). İstek geçerliyse her zaman 200.
+ */
+export const saveMilkBatch = async (
+  saveMilkBatchRequest: SaveMilkBatchRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<saveMilkBatchResponse> => {
+  return customFetch<saveMilkBatchResponse>(getSaveMilkBatchUrl(), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(saveMilkBatchRequest),
+  });
+};
+
+export const getSaveMilkBatchMutationKey = () => ['saveMilkBatch'] as const;
+
+export const getSaveMilkBatchMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof saveMilkBatch>>,
+    TError,
+    SaveMilkBatchMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof saveMilkBatch>>,
+  TError,
+  SaveMilkBatchMutationVariables,
+  TContext
+> => {
+  const mutationKey = getSaveMilkBatchMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof saveMilkBatch>>,
+    SaveMilkBatchMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return saveMilkBatch(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SaveMilkBatchMutationResult = NonNullable<
+  Awaited<ReturnType<typeof saveMilkBatch>>
+>;
+export type SaveMilkBatchMutationBody = SaveMilkBatchRequest;
+export type SaveMilkBatchMutationError = void;
+export type SaveMilkBatchMutationVariables = { data: SaveMilkBatchRequest };
+
+/** @summary Toplu süt kaydı (vardiya tablosu / mobil eşitleme). SATIR BAZLI sonuç döner: geçerli satırlar kaydedilir, hatalı satırlar nedeniyle reddedilir; aynı clientRecordId tekrar gelirse yeniden yazılmaz, ilk sonuç döner (alreadySaved). İstek geçerliyse her zaman 200. */
+export const useSaveMilkBatch = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof saveMilkBatch>>,
+      TError,
+      SaveMilkBatchMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof saveMilkBatch>>,
+  TError,
+  SaveMilkBatchMutationVariables,
+  TContext
+> => {
+  return useMutation(getSaveMilkBatchMutationOptions(options), queryClient);
+};
+
+export type correctMilkRecordResponse200 = {
+  data: MilkRecordDto;
+  status: 200;
+};
+
+export type correctMilkRecordResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type correctMilkRecordResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type correctMilkRecordResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type correctMilkRecordResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type correctMilkRecordResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type correctMilkRecordResponseSuccess = correctMilkRecordResponse200 & {
+  headers: Headers;
+};
+export type correctMilkRecordResponseError = (
+  | correctMilkRecordResponse400
+  | correctMilkRecordResponse401
+  | correctMilkRecordResponse403
+  | correctMilkRecordResponse404
+  | correctMilkRecordResponse409
+) & {
+  headers: Headers;
+};
+
+export type correctMilkRecordResponse =
+  correctMilkRecordResponseSuccess | correctMilkRecordResponseError;
+
+export const getCorrectMilkRecordUrl = (id: string) => {
+  return `/api/milk/records/${id}`;
+};
+
+/**
+ * @summary Süt kaydını düzelt (miktar/not; gerekçe zorunlu). Çalışan yalnızca kendi girdiği ve girildiği gün içindeki kaydı; Muhasebe her kaydı. Eski/yeni değer audit'e yazılır.
+ */
+export const correctMilkRecord = async (
+  id: string,
+  correctMilkRecordRequest: CorrectMilkRecordRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<correctMilkRecordResponse> => {
+  return customFetch<correctMilkRecordResponse>(getCorrectMilkRecordUrl(id), {
+    ...options,
+    method: 'PUT',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(correctMilkRecordRequest),
+  });
+};
+
+export const getCorrectMilkRecordMutationKey = () =>
+  ['correctMilkRecord'] as const;
+
+export const getCorrectMilkRecordMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof correctMilkRecord>>,
+    TError,
+    CorrectMilkRecordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof correctMilkRecord>>,
+  TError,
+  CorrectMilkRecordMutationVariables,
+  TContext
+> => {
+  const mutationKey = getCorrectMilkRecordMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof correctMilkRecord>>,
+    CorrectMilkRecordMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return correctMilkRecord(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type CorrectMilkRecordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof correctMilkRecord>>
+>;
+export type CorrectMilkRecordMutationBody = CorrectMilkRecordRequest;
+export type CorrectMilkRecordMutationError = void;
+export type CorrectMilkRecordMutationVariables = {
+  id: string;
+  data: CorrectMilkRecordRequest;
+};
+
+/** @summary Süt kaydını düzelt (miktar/not; gerekçe zorunlu). Çalışan yalnızca kendi girdiği ve girildiği gün içindeki kaydı; Muhasebe her kaydı. Eski/yeni değer audit'e yazılır. */
+export const useCorrectMilkRecord = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof correctMilkRecord>>,
+      TError,
+      CorrectMilkRecordMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof correctMilkRecord>>,
+  TError,
+  CorrectMilkRecordMutationVariables,
+  TContext
+> => {
+  return useMutation(getCorrectMilkRecordMutationOptions(options), queryClient);
+};
+
+export type deleteMilkRecordResponse204 = {
+  data: void;
+  status: 204;
+};
+
+export type deleteMilkRecordResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type deleteMilkRecordResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type deleteMilkRecordResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type deleteMilkRecordResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type deleteMilkRecordResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type deleteMilkRecordResponseSuccess = deleteMilkRecordResponse204 & {
+  headers: Headers;
+};
+export type deleteMilkRecordResponseError = (
+  | deleteMilkRecordResponse400
+  | deleteMilkRecordResponse401
+  | deleteMilkRecordResponse403
+  | deleteMilkRecordResponse404
+  | deleteMilkRecordResponse409
+) & {
+  headers: Headers;
+};
+
+export type deleteMilkRecordResponse =
+  deleteMilkRecordResponseSuccess | deleteMilkRecordResponseError;
+
+export const getDeleteMilkRecordUrl = (id: string) => {
+  return `/api/milk/records/${id}/delete`;
+};
+
+/**
+ * @summary Süt kaydını sil (gerekçe zorunlu; yumuşak silme, geçmişte audit'te kalır). Yetki kuralı düzeltmeyle aynıdır.
+ */
+export const deleteMilkRecord = async (
+  id: string,
+  deleteMilkRecordRequest: DeleteMilkRecordRequest,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<deleteMilkRecordResponse> => {
+  return customFetch<deleteMilkRecordResponse>(getDeleteMilkRecordUrl(id), {
+    ...options,
+    method: 'POST',
+    headers: getHeaders(
+      { 'Content-Type': 'application/json' },
+      options?.headers,
+    ),
+    body: JSON.stringify(deleteMilkRecordRequest),
+  });
+};
+
+export const getDeleteMilkRecordMutationKey = () =>
+  ['deleteMilkRecord'] as const;
+
+export const getDeleteMilkRecordMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof deleteMilkRecord>>,
+    TError,
+    DeleteMilkRecordMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof deleteMilkRecord>>,
+  TError,
+  DeleteMilkRecordMutationVariables,
+  TContext
+> => {
+  const mutationKey = getDeleteMilkRecordMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof deleteMilkRecord>>,
+    DeleteMilkRecordMutationVariables
+  > = (props) => {
+    const { id, data } = props ?? {};
+
+    return deleteMilkRecord(id, data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type DeleteMilkRecordMutationResult = NonNullable<
+  Awaited<ReturnType<typeof deleteMilkRecord>>
+>;
+export type DeleteMilkRecordMutationBody = DeleteMilkRecordRequest;
+export type DeleteMilkRecordMutationError = void;
+export type DeleteMilkRecordMutationVariables = {
+  id: string;
+  data: DeleteMilkRecordRequest;
+};
+
+/** @summary Süt kaydını sil (gerekçe zorunlu; yumuşak silme, geçmişte audit'te kalır). Yetki kuralı düzeltmeyle aynıdır. */
+export const useDeleteMilkRecord = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof deleteMilkRecord>>,
+      TError,
+      DeleteMilkRecordMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof deleteMilkRecord>>,
+  TError,
+  DeleteMilkRecordMutationVariables,
+  TContext
+> => {
+  return useMutation(getDeleteMilkRecordMutationOptions(options), queryClient);
+};
+
+export type listMilkRecordsResponse200 = {
+  data: MilkRecordPage;
+  status: 200;
+};
+
+export type listMilkRecordsResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type listMilkRecordsResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type listMilkRecordsResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type listMilkRecordsResponseSuccess = listMilkRecordsResponse200 & {
+  headers: Headers;
+};
+export type listMilkRecordsResponseError = (
+  | listMilkRecordsResponse400
+  | listMilkRecordsResponse401
+  | listMilkRecordsResponse403
+) & {
+  headers: Headers;
+};
+
+export type listMilkRecordsResponse =
+  listMilkRecordsResponseSuccess | listMilkRecordsResponseError;
+
+export const getListMilkRecordsUrl = (params: ListMilkRecordsParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/milk/records?${stringifiedParams}`
+    : `/api/milk/records`;
+};
+
+/**
+ * @summary Süt kayıtları listesi (tarih aralığı, üye, vardiya filtresi; sayfalı; filtreye uyan toplam kg dahil).
+ */
+export const listMilkRecords = async (
+  params: ListMilkRecordsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<listMilkRecordsResponse> => {
+  return customFetch<listMilkRecordsResponse>(getListMilkRecordsUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getListMilkRecordsQueryKey = (params?: ListMilkRecordsParams) => {
+  return [`/api/milk/records`, ...(params ? [params] : [])] as const;
+};
+
+export const getListMilkRecordsQueryOptions = <
+  TData = Awaited<ReturnType<typeof listMilkRecords>>,
+  TError = void,
+>(
+  params: ListMilkRecordsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listMilkRecords>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getListMilkRecordsQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof listMilkRecords>>> = ({
+    signal,
+  }) => listMilkRecords(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof listMilkRecords>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type ListMilkRecordsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof listMilkRecords>>
+>;
+export type ListMilkRecordsQueryError = void;
+
+/** @summary Süt kayıtları listesi (tarih aralığı, üye, vardiya filtresi; sayfalı; filtreye uyan toplam kg dahil). */
+export function useListMilkRecords<
+  TData = Awaited<ReturnType<typeof listMilkRecords>>,
+  TError = void,
+>(
+  params: ListMilkRecordsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listMilkRecords>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMilkRecords>>,
+          TError,
+          Awaited<ReturnType<typeof listMilkRecords>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Süt kayıtları listesi (tarih aralığı, üye, vardiya filtresi; sayfalı; filtreye uyan toplam kg dahil). */
+export function useListMilkRecords<
+  TData = Awaited<ReturnType<typeof listMilkRecords>>,
+  TError = void,
+>(
+  params: ListMilkRecordsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listMilkRecords>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof listMilkRecords>>,
+          TError,
+          Awaited<ReturnType<typeof listMilkRecords>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Süt kayıtları listesi (tarih aralığı, üye, vardiya filtresi; sayfalı; filtreye uyan toplam kg dahil). */
+export function useListMilkRecords<
+  TData = Awaited<ReturnType<typeof listMilkRecords>>,
+  TError = void,
+>(
+  params: ListMilkRecordsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listMilkRecords>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Süt kayıtları listesi (tarih aralığı, üye, vardiya filtresi; sayfalı; filtreye uyan toplam kg dahil). */
+export function useListMilkRecords<
+  TData = Awaited<ReturnType<typeof listMilkRecords>>,
+  TError = void,
+>(
+  params: ListMilkRecordsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof listMilkRecords>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getListMilkRecordsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type getMilkDailyResponse200 = {
+  data: MilkDailyDto;
+  status: 200;
+};
+
+export type getMilkDailyResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type getMilkDailyResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getMilkDailyResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getMilkDailyResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type getMilkDailyResponseSuccess = getMilkDailyResponse200 & {
+  headers: Headers;
+};
+export type getMilkDailyResponseError = (
+  | getMilkDailyResponse400
+  | getMilkDailyResponse401
+  | getMilkDailyResponse403
+  | getMilkDailyResponse404
+) & {
+  headers: Headers;
+};
+
+export type getMilkDailyResponse =
+  getMilkDailyResponseSuccess | getMilkDailyResponseError;
+
+export const getGetMilkDailyUrl = (params: GetMilkDailyParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/milk/daily?${stringifiedParams}`
+    : `/api/milk/daily`;
+};
+
+/**
+ * @summary Günlük toplamlar (kg + bilgi amaçlı brüt tutar). memberId verilmezse tüm üyelerin toplamı.
+ */
+export const getMilkDaily = async (
+  params: GetMilkDailyParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMilkDailyResponse> => {
+  return customFetch<getMilkDailyResponse>(getGetMilkDailyUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetMilkDailyQueryKey = (params?: GetMilkDailyParams) => {
+  return [`/api/milk/daily`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetMilkDailyQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMilkDaily>>,
+  TError = void,
+>(
+  params: GetMilkDailyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMilkDaily>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMilkDailyQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMilkDaily>>> = ({
+    signal,
+  }) => getMilkDaily(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMilkDaily>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetMilkDailyQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMilkDaily>>
+>;
+export type GetMilkDailyQueryError = void;
+
+/** @summary Günlük toplamlar (kg + bilgi amaçlı brüt tutar). memberId verilmezse tüm üyelerin toplamı. */
+export function useGetMilkDaily<
+  TData = Awaited<ReturnType<typeof getMilkDaily>>,
+  TError = void,
+>(
+  params: GetMilkDailyParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMilkDaily>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMilkDaily>>,
+          TError,
+          Awaited<ReturnType<typeof getMilkDaily>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Günlük toplamlar (kg + bilgi amaçlı brüt tutar). memberId verilmezse tüm üyelerin toplamı. */
+export function useGetMilkDaily<
+  TData = Awaited<ReturnType<typeof getMilkDaily>>,
+  TError = void,
+>(
+  params: GetMilkDailyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMilkDaily>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMilkDaily>>,
+          TError,
+          Awaited<ReturnType<typeof getMilkDaily>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Günlük toplamlar (kg + bilgi amaçlı brüt tutar). memberId verilmezse tüm üyelerin toplamı. */
+export function useGetMilkDaily<
+  TData = Awaited<ReturnType<typeof getMilkDaily>>,
+  TError = void,
+>(
+  params: GetMilkDailyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMilkDaily>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Günlük toplamlar (kg + bilgi amaçlı brüt tutar). memberId verilmezse tüm üyelerin toplamı. */
+export function useGetMilkDaily<
+  TData = Awaited<ReturnType<typeof getMilkDaily>>,
+  TError = void,
+>(
+  params: GetMilkDailyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMilkDaily>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetMilkDailyQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type getMilkMonthlyResponse200 = {
+  data: MilkMonthlyDto;
+  status: 200;
+};
+
+export type getMilkMonthlyResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type getMilkMonthlyResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getMilkMonthlyResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getMilkMonthlyResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type getMilkMonthlyResponseSuccess = getMilkMonthlyResponse200 & {
+  headers: Headers;
+};
+export type getMilkMonthlyResponseError = (
+  | getMilkMonthlyResponse400
+  | getMilkMonthlyResponse401
+  | getMilkMonthlyResponse403
+  | getMilkMonthlyResponse404
+) & {
+  headers: Headers;
+};
+
+export type getMilkMonthlyResponse =
+  getMilkMonthlyResponseSuccess | getMilkMonthlyResponseError;
+
+export const getGetMilkMonthlyUrl = (params: GetMilkMonthlyParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/milk/monthly?${stringifiedParams}`
+    : `/api/milk/monthly`;
+};
+
+/**
+ * @summary Bir üyenin aylık süt özeti ve RESMİ brüt kazancı (fiyat dönemlerine göre dökümlü; fiyatsız gün uyarısıyla). month = yyyy-MM.
+ */
+export const getMilkMonthly = async (
+  params: GetMilkMonthlyParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMilkMonthlyResponse> => {
+  return customFetch<getMilkMonthlyResponse>(getGetMilkMonthlyUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetMilkMonthlyQueryKey = (params?: GetMilkMonthlyParams) => {
+  return [`/api/milk/monthly`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetMilkMonthlyQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMilkMonthly>>,
+  TError = void,
+>(
+  params: GetMilkMonthlyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMilkMonthly>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMilkMonthlyQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMilkMonthly>>> = ({
+    signal,
+  }) => getMilkMonthly(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMilkMonthly>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetMilkMonthlyQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMilkMonthly>>
+>;
+export type GetMilkMonthlyQueryError = void;
+
+/** @summary Bir üyenin aylık süt özeti ve RESMİ brüt kazancı (fiyat dönemlerine göre dökümlü; fiyatsız gün uyarısıyla). month = yyyy-MM. */
+export function useGetMilkMonthly<
+  TData = Awaited<ReturnType<typeof getMilkMonthly>>,
+  TError = void,
+>(
+  params: GetMilkMonthlyParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMilkMonthly>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMilkMonthly>>,
+          TError,
+          Awaited<ReturnType<typeof getMilkMonthly>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Bir üyenin aylık süt özeti ve RESMİ brüt kazancı (fiyat dönemlerine göre dökümlü; fiyatsız gün uyarısıyla). month = yyyy-MM. */
+export function useGetMilkMonthly<
+  TData = Awaited<ReturnType<typeof getMilkMonthly>>,
+  TError = void,
+>(
+  params: GetMilkMonthlyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMilkMonthly>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMilkMonthly>>,
+          TError,
+          Awaited<ReturnType<typeof getMilkMonthly>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Bir üyenin aylık süt özeti ve RESMİ brüt kazancı (fiyat dönemlerine göre dökümlü; fiyatsız gün uyarısıyla). month = yyyy-MM. */
+export function useGetMilkMonthly<
+  TData = Awaited<ReturnType<typeof getMilkMonthly>>,
+  TError = void,
+>(
+  params: GetMilkMonthlyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMilkMonthly>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Bir üyenin aylık süt özeti ve RESMİ brüt kazancı (fiyat dönemlerine göre dökümlü; fiyatsız gün uyarısıyla). month = yyyy-MM. */
+export function useGetMilkMonthly<
+  TData = Awaited<ReturnType<typeof getMilkMonthly>>,
+  TError = void,
+>(
+  params: GetMilkMonthlyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMilkMonthly>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetMilkMonthlyQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type getMilkMonthlyTotalsResponse200 = {
+  data: MilkMonthlyTotalsDto;
+  status: 200;
+};
+
+export type getMilkMonthlyTotalsResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type getMilkMonthlyTotalsResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getMilkMonthlyTotalsResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getMilkMonthlyTotalsResponseSuccess =
+  getMilkMonthlyTotalsResponse200 & {
+    headers: Headers;
+  };
+export type getMilkMonthlyTotalsResponseError = (
+  | getMilkMonthlyTotalsResponse400
+  | getMilkMonthlyTotalsResponse401
+  | getMilkMonthlyTotalsResponse403
+) & {
+  headers: Headers;
+};
+
+export type getMilkMonthlyTotalsResponse =
+  getMilkMonthlyTotalsResponseSuccess | getMilkMonthlyTotalsResponseError;
+
+export const getGetMilkMonthlyTotalsUrl = (
+  params: GetMilkMonthlyTotalsParams,
+) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/milk/monthly-totals?${stringifiedParams}`
+    : `/api/milk/monthly-totals`;
+};
+
+/**
+ * @summary Ay için tüm üyelerin kg ve resmi brüt kazanç toplamları. month = yyyy-MM.
+ */
+export const getMilkMonthlyTotals = async (
+  params: GetMilkMonthlyTotalsParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMilkMonthlyTotalsResponse> => {
+  return customFetch<getMilkMonthlyTotalsResponse>(
+    getGetMilkMonthlyTotalsUrl(params),
+    {
+      ...options,
+      method: 'GET',
+    },
+  );
+};
+
+export const getGetMilkMonthlyTotalsQueryKey = (
+  params?: GetMilkMonthlyTotalsParams,
+) => {
+  return [`/api/milk/monthly-totals`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetMilkMonthlyTotalsQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+  TError = void,
+>(
+  params: GetMilkMonthlyTotalsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetMilkMonthlyTotalsQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getMilkMonthlyTotals>>
+  > = ({ signal }) =>
+    getMilkMonthlyTotals(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetMilkMonthlyTotalsQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMilkMonthlyTotals>>
+>;
+export type GetMilkMonthlyTotalsQueryError = void;
+
+/** @summary Ay için tüm üyelerin kg ve resmi brüt kazanç toplamları. month = yyyy-MM. */
+export function useGetMilkMonthlyTotals<
+  TData = Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+  TError = void,
+>(
+  params: GetMilkMonthlyTotalsParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+          TError,
+          Awaited<ReturnType<typeof getMilkMonthlyTotals>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Ay için tüm üyelerin kg ve resmi brüt kazanç toplamları. month = yyyy-MM. */
+export function useGetMilkMonthlyTotals<
+  TData = Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+  TError = void,
+>(
+  params: GetMilkMonthlyTotalsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+          TError,
+          Awaited<ReturnType<typeof getMilkMonthlyTotals>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Ay için tüm üyelerin kg ve resmi brüt kazanç toplamları. month = yyyy-MM. */
+export function useGetMilkMonthlyTotals<
+  TData = Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+  TError = void,
+>(
+  params: GetMilkMonthlyTotalsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Ay için tüm üyelerin kg ve resmi brüt kazanç toplamları. month = yyyy-MM. */
+export function useGetMilkMonthlyTotals<
+  TData = Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+  TError = void,
+>(
+  params: GetMilkMonthlyTotalsParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMilkMonthlyTotals>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetMilkMonthlyTotalsQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type previewMilkImportResponse200 = {
+  data: MilkImportReport;
+  status: 200;
+};
+
+export type previewMilkImportResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type previewMilkImportResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type previewMilkImportResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type previewMilkImportResponseSuccess = previewMilkImportResponse200 & {
+  headers: Headers;
+};
+export type previewMilkImportResponseError = (
+  | previewMilkImportResponse400
+  | previewMilkImportResponse401
+  | previewMilkImportResponse403
+) & {
+  headers: Headers;
+};
+
+export type previewMilkImportResponse =
+  previewMilkImportResponseSuccess | previewMilkImportResponseError;
+
+export const getPreviewMilkImportUrl = () => {
+  return `/api/milk/import/preview`;
+};
+
+/**
+ * @summary Süt kayıtları Excel'i önizleme: hiçbir şey yazmaz; satır satır Create/Unchanged/Error. Bilinmeyen üye kodu hatadır.
+ */
+export const previewMilkImport = async (
+  previewMilkImportBody: PreviewMilkImportBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<previewMilkImportResponse> => {
+  const formData = new FormData();
+  formData.append(`file`, previewMilkImportBody.file);
+
+  return customFetch<previewMilkImportResponse>(getPreviewMilkImportUrl(), {
+    ...options,
+    method: 'POST',
+    body: formData,
+  });
+};
+
+export const getPreviewMilkImportMutationKey = () =>
+  ['previewMilkImport'] as const;
+
+export const getPreviewMilkImportMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof previewMilkImport>>,
+    TError,
+    PreviewMilkImportMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof previewMilkImport>>,
+  TError,
+  PreviewMilkImportMutationVariables,
+  TContext
+> => {
+  const mutationKey = getPreviewMilkImportMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof previewMilkImport>>,
+    PreviewMilkImportMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return previewMilkImport(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type PreviewMilkImportMutationResult = NonNullable<
+  Awaited<ReturnType<typeof previewMilkImport>>
+>;
+export type PreviewMilkImportMutationBody = PreviewMilkImportBody;
+export type PreviewMilkImportMutationError = void;
+export type PreviewMilkImportMutationVariables = {
+  data: PreviewMilkImportBody;
+};
+
+/** @summary Süt kayıtları Excel'i önizleme: hiçbir şey yazmaz; satır satır Create/Unchanged/Error. Bilinmeyen üye kodu hatadır. */
+export const usePreviewMilkImport = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof previewMilkImport>>,
+      TError,
+      PreviewMilkImportMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof previewMilkImport>>,
+  TError,
+  PreviewMilkImportMutationVariables,
+  TContext
+> => {
+  return useMutation(getPreviewMilkImportMutationOptions(options), queryClient);
+};
+
+export type importMilkResponse200 = {
+  data: MilkImportReport;
+  status: 200;
+};
+
+export type importMilkResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type importMilkResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type importMilkResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type importMilkResponse409 = {
+  data: void;
+  status: 409;
+};
+
+export type importMilkResponseSuccess = importMilkResponse200 & {
+  headers: Headers;
+};
+export type importMilkResponseError = (
+  | importMilkResponse400
+  | importMilkResponse401
+  | importMilkResponse403
+  | importMilkResponse409
+) & {
+  headers: Headers;
+};
+
+export type importMilkResponse =
+  importMilkResponseSuccess | importMilkResponseError;
+
+export const getImportMilkUrl = () => {
+  return `/api/milk/import`;
+};
+
+/**
+ * @summary Süt kayıtları Excel'ini uygula. Tek satırda bile hata varsa hiçbir şey yazılmaz (200 + applied=false). Tekrar yüklenebilir: aynı miktar atlanır, farklı miktar hata.
+ */
+export const importMilk = async (
+  importMilkBody: ImportMilkBody,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<importMilkResponse> => {
+  const formData = new FormData();
+  formData.append(`file`, importMilkBody.file);
+
+  return customFetch<importMilkResponse>(getImportMilkUrl(), {
+    ...options,
+    method: 'POST',
+    body: formData,
+  });
+};
+
+export const getImportMilkMutationKey = () => ['importMilk'] as const;
+
+export const getImportMilkMutationOptions = <
+  TError = void,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof importMilk>>,
+    TError,
+    ImportMilkMutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof importMilk>>,
+  TError,
+  ImportMilkMutationVariables,
+  TContext
+> => {
+  const mutationKey = getImportMilkMutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      'mutationKey' in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof importMilk>>,
+    ImportMilkMutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return importMilk(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type ImportMilkMutationResult = NonNullable<
+  Awaited<ReturnType<typeof importMilk>>
+>;
+export type ImportMilkMutationBody = ImportMilkBody;
+export type ImportMilkMutationError = void;
+export type ImportMilkMutationVariables = { data: ImportMilkBody };
+
+/** @summary Süt kayıtları Excel'ini uygula. Tek satırda bile hata varsa hiçbir şey yazılmaz (200 + applied=false). Tekrar yüklenebilir: aynı miktar atlanır, farklı miktar hata. */
+export const useImportMilk = <TError = void, TContext = unknown>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof importMilk>>,
+      TError,
+      ImportMilkMutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof importMilk>>,
+  TError,
+  ImportMilkMutationVariables,
+  TContext
+> => {
+  return useMutation(getImportMilkMutationOptions(options), queryClient);
+};
+
+export type getMyMilkDailyResponse200 = {
+  data: MilkDailyDto;
+  status: 200;
+};
+
+export type getMyMilkDailyResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type getMyMilkDailyResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getMyMilkDailyResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getMyMilkDailyResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type getMyMilkDailyResponseSuccess = getMyMilkDailyResponse200 & {
+  headers: Headers;
+};
+export type getMyMilkDailyResponseError = (
+  | getMyMilkDailyResponse400
+  | getMyMilkDailyResponse401
+  | getMyMilkDailyResponse403
+  | getMyMilkDailyResponse404
+) & {
+  headers: Headers;
+};
+
+export type getMyMilkDailyResponse =
+  getMyMilkDailyResponseSuccess | getMyMilkDailyResponseError;
+
+export const getGetMyMilkDailyUrl = (params: GetMyMilkDailyParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/milk/me/daily?${stringifiedParams}`
+    : `/api/milk/me/daily`;
+};
+
+/**
+ * @summary Çiftçinin KENDİ günlük sütü (sabah/akşam) ve bilgi amaçlı günlük brüt tutarı.
+ */
+export const getMyMilkDaily = async (
+  params: GetMyMilkDailyParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMyMilkDailyResponse> => {
+  return customFetch<getMyMilkDailyResponse>(getGetMyMilkDailyUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetMyMilkDailyQueryKey = (params?: GetMyMilkDailyParams) => {
+  return [`/api/milk/me/daily`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetMyMilkDailyQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyMilkDaily>>,
+  TError = void,
+>(
+  params: GetMyMilkDailyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyMilkDaily>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getGetMyMilkDailyQueryKey(params);
+
+  const queryFn: QueryFunction<Awaited<ReturnType<typeof getMyMilkDaily>>> = ({
+    signal,
+  }) => getMyMilkDaily(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyMilkDaily>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetMyMilkDailyQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMyMilkDaily>>
+>;
+export type GetMyMilkDailyQueryError = void;
+
+/** @summary Çiftçinin KENDİ günlük sütü (sabah/akşam) ve bilgi amaçlı günlük brüt tutarı. */
+export function useGetMyMilkDaily<
+  TData = Awaited<ReturnType<typeof getMyMilkDaily>>,
+  TError = void,
+>(
+  params: GetMyMilkDailyParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyMilkDaily>>, TError, TData>
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyMilkDaily>>,
+          TError,
+          Awaited<ReturnType<typeof getMyMilkDaily>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Çiftçinin KENDİ günlük sütü (sabah/akşam) ve bilgi amaçlı günlük brüt tutarı. */
+export function useGetMyMilkDaily<
+  TData = Awaited<ReturnType<typeof getMyMilkDaily>>,
+  TError = void,
+>(
+  params: GetMyMilkDailyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyMilkDaily>>, TError, TData>
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyMilkDaily>>,
+          TError,
+          Awaited<ReturnType<typeof getMyMilkDaily>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Çiftçinin KENDİ günlük sütü (sabah/akşam) ve bilgi amaçlı günlük brüt tutarı. */
+export function useGetMyMilkDaily<
+  TData = Awaited<ReturnType<typeof getMyMilkDaily>>,
+  TError = void,
+>(
+  params: GetMyMilkDailyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyMilkDaily>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Çiftçinin KENDİ günlük sütü (sabah/akşam) ve bilgi amaçlı günlük brüt tutarı. */
+export function useGetMyMilkDaily<
+  TData = Awaited<ReturnType<typeof getMyMilkDaily>>,
+  TError = void,
+>(
+  params: GetMyMilkDailyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<Awaited<ReturnType<typeof getMyMilkDaily>>, TError, TData>
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetMyMilkDailyQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type getMyMilkMonthlyResponse200 = {
+  data: MilkMonthlyDto;
+  status: 200;
+};
+
+export type getMyMilkMonthlyResponse400 = {
+  data: void;
+  status: 400;
+};
+
+export type getMyMilkMonthlyResponse401 = {
+  data: void;
+  status: 401;
+};
+
+export type getMyMilkMonthlyResponse403 = {
+  data: void;
+  status: 403;
+};
+
+export type getMyMilkMonthlyResponse404 = {
+  data: void;
+  status: 404;
+};
+
+export type getMyMilkMonthlyResponseSuccess = getMyMilkMonthlyResponse200 & {
+  headers: Headers;
+};
+export type getMyMilkMonthlyResponseError = (
+  | getMyMilkMonthlyResponse400
+  | getMyMilkMonthlyResponse401
+  | getMyMilkMonthlyResponse403
+  | getMyMilkMonthlyResponse404
+) & {
+  headers: Headers;
+};
+
+export type getMyMilkMonthlyResponse =
+  getMyMilkMonthlyResponseSuccess | getMyMilkMonthlyResponseError;
+
+export const getGetMyMilkMonthlyUrl = (params: GetMyMilkMonthlyParams) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value));
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0
+    ? `/api/milk/me/monthly?${stringifiedParams}`
+    : `/api/milk/me/monthly`;
+};
+
+/**
+ * @summary Çiftçinin KENDİ aylık sütü ve resmi brüt kazancı. month = yyyy-MM.
+ */
+export const getMyMilkMonthly = async (
+  params: GetMyMilkMonthlyParams,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<getMyMilkMonthlyResponse> => {
+  return customFetch<getMyMilkMonthlyResponse>(getGetMyMilkMonthlyUrl(params), {
+    ...options,
+    method: 'GET',
+  });
+};
+
+export const getGetMyMilkMonthlyQueryKey = (
+  params?: GetMyMilkMonthlyParams,
+) => {
+  return [`/api/milk/me/monthly`, ...(params ? [params] : [])] as const;
+};
+
+export const getGetMyMilkMonthlyQueryOptions = <
+  TData = Awaited<ReturnType<typeof getMyMilkMonthly>>,
+  TError = void,
+>(
+  params: GetMyMilkMonthlyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyMilkMonthly>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey =
+    queryOptions?.queryKey ?? getGetMyMilkMonthlyQueryKey(params);
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof getMyMilkMonthly>>
+  > = ({ signal }) => getMyMilkMonthly(params, { signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof getMyMilkMonthly>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type GetMyMilkMonthlyQueryResult = NonNullable<
+  Awaited<ReturnType<typeof getMyMilkMonthly>>
+>;
+export type GetMyMilkMonthlyQueryError = void;
+
+/** @summary Çiftçinin KENDİ aylık sütü ve resmi brüt kazancı. month = yyyy-MM. */
+export function useGetMyMilkMonthly<
+  TData = Awaited<ReturnType<typeof getMyMilkMonthly>>,
+  TError = void,
+>(
+  params: GetMyMilkMonthlyParams,
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyMilkMonthly>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyMilkMonthly>>,
+          TError,
+          Awaited<ReturnType<typeof getMyMilkMonthly>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Çiftçinin KENDİ aylık sütü ve resmi brüt kazancı. month = yyyy-MM. */
+export function useGetMyMilkMonthly<
+  TData = Awaited<ReturnType<typeof getMyMilkMonthly>>,
+  TError = void,
+>(
+  params: GetMyMilkMonthlyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyMilkMonthly>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getMyMilkMonthly>>,
+          TError,
+          Awaited<ReturnType<typeof getMyMilkMonthly>>
+        >,
+        'initialData'
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Çiftçinin KENDİ aylık sütü ve resmi brüt kazancı. month = yyyy-MM. */
+export function useGetMyMilkMonthly<
+  TData = Awaited<ReturnType<typeof getMyMilkMonthly>>,
+  TError = void,
+>(
+  params: GetMyMilkMonthlyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyMilkMonthly>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/** @summary Çiftçinin KENDİ aylık sütü ve resmi brüt kazancı. month = yyyy-MM. */
+export function useGetMyMilkMonthly<
+  TData = Awaited<ReturnType<typeof getMyMilkMonthly>>,
+  TError = void,
+>(
+  params: GetMyMilkMonthlyParams,
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof getMyMilkMonthly>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getGetMyMilkMonthlyQueryOptions(params, options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}

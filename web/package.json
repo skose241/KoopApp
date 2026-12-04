@@ -17,6 +17,7 @@
     "api:generate": "orval --config orval.config.ts && prettier --write src/api/generated"
   },
   "dependencies": {
+    "@ant-design/charts": "^2.6.7",
     "@ant-design/icons": "^6.3.4",
     "@tanstack/react-query": "^5.108.4",
     "@tanstack/react-query-devtools": "^5.108.4",

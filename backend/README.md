@@ -267,6 +267,53 @@ curl localhost:5080/api/me/permissions -H 'Authorization: Bearer <accessToken>'
 Sonraki girişlerde `POST /api/auth/login` kullanılır. Scalar arayüzünde (`/scalar/v1`) "Bearer" şeması tanımlıdır.
 Production'da aynı ilk admin için `Bootstrap__Admin__NationalId`, `__PhoneNumber`, `__FullName` ortam değişkenleri verilir (gerçek bilgiler; yalnızca ilk kurulumda gerekir, admin varsa yok sayılır).
 
+### İlk Yönetim Kurulu üyesi (`Bootstrap:Board`)
+
+Mali rol ataması "Admin önerir, Kurul onaylar"dır (belge, ilke 9); yeni kurulumda hiç Kurul üyesi olmadığı için onay verecek kimse bulunmaz. Bu kilitlenmeyi
+kırmak için **ilk** Kurul üyesi kurulum yapılandırmasından, öneri/onay olmadan oluşturulur (`Bootstrap__Board__NationalId`, `__PhoneNumber`, `__FullName`; tüm ortamlar).
+
+* Yalnızca sistemde **aktif Kurul üyesi yokken** çalışır; varsa uyarı loglanır ve hiçbir şey yapılmaz. Yapılandırma boşsa da hiçbir şey yapılmaz.
+* Hesap şifresiz ve aktivasyon bekler (ilk girişte OTP + PIN), tıpkı bootstrap admin gibi.
+* Admin ile aynı TC/telefon kullanılamaz (Admin mali veriye erişemez): yapılandırmada çakışma ya da veritabanında bu TC/telefon bir Admin hesabına aitse **uygulama açılmaz**.
+  TC/telefon başka (Admin olmayan) bir hesapta zaten varsa sessizce Kurul yapılmaz; uyarı loglanır.
+* Audit'e `RoleAssignedByBootstrap` ("Kurulum yapılandırmasıyla atandı") yazılır. TC loglanmaz/audit'e girmez.
+
+### Demo verisi (yalnızca geliştirme)
+
+`DemoData:Enabled=true` (`appsettings.Development.json`'da açık) iken API açılırken **uydurma** bir kooperatif verisi yüklenir: personel hesapları, 5 çiftçi, ürünler/firmalar,
+6 aylık fiyat geçmişi ve süt kayıtları. **Production'da `DemoData:Enabled` açıksa uygulama açılmaz.** İdempotenttir: `DEMO-` ile başlayan bir üye kodu varsa tekrar yüklenmez;
+demo TC/telefon/kullanıcı adından biri başka bir hesapta varsa hiçbir şey yazılmaz (uyarı loglanır). Var olan veriye dokunulmaz.
+
+**Aşağıdaki TC ve telefonların hepsi SAHTEDİR** (kontrol hanesi algoritmaya uyar ama hiçbir gerçek kişiye ait değildir). PIN hiçbir yere yazılmaz; tüm hesaplar aktivasyon bekler.
+
+| Rol | Kullanıcı adı | Sahte TC | Sahte telefon |
+| --- | --- | --- | --- |
+| Admin (`Bootstrap:Admin`) | `admin` | 10000000078 | 05550000001 |
+| Yönetim Kurulu (`Bootstrap:Board`) | `kurul` | 10000001136 | 05550000002 |
+| Muhasebe | `demo-muhasebe` | 10000002294 | 05550000003 |
+| Çalışan | `demo-calisan` | 10000003352 | 05550000004 |
+| Kasiyer | `demo-kasiyer` | 10000004410 | 05550000005 |
+| Çiftçi `DEMO-001` | `DEMO-001` | 10000010114 | 05550000006 |
+| Çiftçi `DEMO-002` | `DEMO-002` | 10000010282 | 05550000007 |
+| Çiftçi `DEMO-003` | `DEMO-003` | 10000010350 | 05550000008 |
+| Çiftçi `DEMO-004` | `DEMO-004` | 10000010428 | 05550000009 |
+| Çiftçi `DEMO-005` | `DEMO-005` | 10000010596 | 05550000010 |
+
+**Giriş:** web/mobilde "İlk giriş" -> TC + telefon -> OTP kodu **backend konsolunda** ("[GELİŞTİRME SMS] ...") -> kendi 6 haneli PIN'inizi belirleyin (yukarıdaki "Geliştirmede nasıl giriş yapılır" bölümündeki curl akışı aynıdır).
+
+**İçerik:** Süt (mevcut sabit ürün) + 2 yem (süt yemi, buzağı yemi), gübre, ilaç, sulama saati, makine saati; 2 demo firma. Fiyat geçmişi son 6 ay; süt için son tamamlanan ayın 16'sında
+fiyat değişimi (o ay iki dönemli hesaplanır), gelecek ayın 1'i için ileri tarihli fiyat ve iptal edilmiş bir fiyat örneği vardır. Süt kayıtları: en az son 45 gün (son tamamlanan ay eksiksiz
+kapsanır), sabah + akşam, 5 üye için sabit tohumlu (deterministik) 15-60 kg; **bugüne kayıt eklenmez** (vardiya tablosu boş gelir, deneyebilirsiniz). Tarihler çalıştırma gününe göre hesaplanır.
+
+**Demo verisini sıfırlamak** (geliştirme veritabanını silip yeniden başlatmak; tüm geliştirme verisi gider):
+
+```bash
+cd backend/src/KoopApp.Api && dotnet ef database drop --force   # ya da: docker exec koopapp-db psql -U koopapp -d postgres -c "DROP DATABASE koopapp" -c "CREATE DATABASE koopapp"
+dotnet run --launch-profile http                                  # açılışta migration + seed + demo verisi yeniden yüklenir
+```
+
+Demo verisini hiç istemiyorsanız `DemoData:Enabled=false` verin (ör. `DemoData__Enabled=false` ortam değişkeni).
+
 ### Güvenlik kuralları
 
 * **Kullanıcı numaralandırma yok:** başlatma uçları TC/telefon eşleşsin eşleşmesin `202` ve aynı gövdeyi döner; hız sınırları eşleşmeyen isteklerde de aynı işler
@@ -318,6 +365,8 @@ Production'da aynı ilk admin için `Bootstrap__Admin__NationalId`, `__PhoneNumb
 | `NationalId__HashKey` | **evet** (>= 32 karakter) | TC arama özeti + OTP/telefon özetleri için de kullanılır; değişirse OTP bekleyenler ve TC aramaları bozulur |
 | ISmsSender kaydı | **evet** | Gerçek sağlayıcı yazılana dek production açılmaz (Faz 5) |
 | `Bootstrap__Admin__*` | yalnızca ilk kurulumda | Admin yoksa oluşturulur (şifresiz) |
+| `Bootstrap__Board__*` | yalnızca ilk kurulumda | Aktif Kurul üyesi yoksa oluşturulur (şifresiz, öneri/onaysız); Admin ile aynı TC/telefon olamaz |
+| `DemoData__Enabled` | hayır | Production'da `true` olamaz (uygulama açılmaz); varsayılan `false` |
 | `Auth__PhoneChange__PasswordResetHoldHours` | hayır | Telefon değişikliği sonrası "PIN'imi unuttum" bekleme süresi (saat); varsayılan 72 |
 | `Jwt__Issuer/Audience`, `RateLimiting__Auth__*` | hayır | Varsayılanlar `appsettings.json`'dadır |
 

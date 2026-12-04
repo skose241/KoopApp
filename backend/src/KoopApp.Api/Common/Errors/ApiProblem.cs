@@ -30,6 +30,21 @@ public static class ApiErrorCodes
     public const string RoleUnassignable = "role_unassignable";
     public const string NoNationalId = "no_national_id";
     public const string SmsUnavailable = "sms_unavailable";
+
+    // Ürün, fiyat, sözleşme (Faz 2)
+    public const string ProductCodeInUse = "product_code_in_use";
+    public const string MilkProductFixed = "milk_product_fixed";
+    public const string PriceExists = "price_exists";
+    public const string PriceAlreadyCancelled = "price_already_cancelled";
+    public const string SupplierInUse = "supplier_in_use";
+    public const string SupplierNameInUse = "supplier_name_in_use";
+
+    // Süt kayıtları (Faz 2). Toplu kayıtta satır bazında da bu kodlar döner.
+    public const string MilkRecordNotFound = "milk_record_not_found";
+    public const string MilkEditNotOwner = "milk_edit_not_owner";
+    public const string MilkEditDayPassed = "milk_edit_day_passed";
+    public const string PeriodLocked = "period_locked";
+    public const string MilkMemberNotFound = "member_not_found";
 }
 
 /// <summary>

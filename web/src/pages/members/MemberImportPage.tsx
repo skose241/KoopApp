@@ -29,10 +29,15 @@ import type {
   MemberImportReport,
   MemberImportRowResult,
 } from '../../api/generated/model';
-import { ApiError } from '../../api/http';
-import { ErrorCodes } from '../login/authErrors';
+import {
+  describeImportError,
+  MAX_FILE_BYTES,
+  type ImportError,
+} from '../imports/importErrors';
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024; // backend sınırıyla aynı (5 MB)
+const describeError = (error: unknown): ImportError =>
+  describeImportError(error, 'Üye içe aktarma yetkiniz yok.');
+
 const PERIOD_FORMAT = 'YYYY-MM'; // backend `openingBalancePeriod` biçimi
 
 const statusLabel: Record<
@@ -45,35 +50,12 @@ const statusLabel: Record<
   Error: { text: 'Hatalı', color: 'red' },
 };
 
-// Dosya düzeyi hata (400: eksik başlık, okunamayan dosya, çok satır...) ya da bağlantı sorunu
-type ImportError = { title: string; detail?: string; retryable?: boolean };
-
-// Dosya düzeyi hata (400) ve çakışma/meşgul (429/409) durumları code'a göre ayrılır;
-// meşgul/çakışmada kullanıcı "Tekrar dene" ile aynı işlemi yineleyebilir.
-const describeError = (error: unknown): ImportError => {
-  if (error instanceof ApiError) {
-    if (error.status === 403) return { title: 'Üye içe aktarma yetkiniz yok.' };
-    if (error.status === 413)
-      return { title: 'Dosya çok büyük (en fazla 5 MB).' };
-    const retryable =
-      error.code === ErrorCodes.ImportBusy ||
-      error.code === ErrorCodes.ImportConflict;
-    const fieldErrors = Object.values(error.errors ?? {}).flat();
-    return {
-      title: error.title ?? 'Dosya işlenemedi.',
-      detail:
-        error.detail ??
-        (fieldErrors.length ? fieldErrors.join(' ') : undefined),
-      retryable,
-    };
-  }
-  return {
-    title: 'Sunucuya ulaşılamadı. Lütfen tekrar deneyin.',
-    retryable: true,
-  };
-};
-
-export default function MemberImportPage() {
+// embedded: Excel İçe Aktarma sayfasında sekme olarak gösterilirken kendi kart çerçevesini çizmez.
+export default function MemberImportPage({
+  embedded = false,
+}: {
+  embedded?: boolean;
+}) {
   const queryClient = useQueryClient();
   const [file, setFile] = useState<File | null>(null);
   const [period, setPeriod] = useState<Dayjs | null>(null);
@@ -168,8 +150,8 @@ export default function MemberImportPage() {
     setFileError(null);
   };
 
-  return (
-    <Card title="Üye İçe Aktarma (Excel)">
+  const content = (
+    <>
       <Steps
         size="small"
         current={step}
@@ -292,7 +274,12 @@ export default function MemberImportPage() {
           </p>
         )}
       </Modal>
-    </Card>
+    </>
+  );
+  return embedded ? (
+    content
+  ) : (
+    <Card title="Üye İçe Aktarma (Excel)">{content}</Card>
   );
 }
 

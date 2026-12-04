@@ -11,6 +11,8 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using KoopApp.Api.Features.Me;
 using KoopApp.Api.Features.Members;
+using KoopApp.Api.Features.Milk;
+using KoopApp.Api.Features.Pricing;
 using KoopApp.Api.Features.Users;
 using KoopApp.Api.Features.Members.Import;
 using KoopApp.Api.Features.System;
@@ -79,6 +81,7 @@ builder.Services.AddScoped<IActingOnBehalfOf, ActingOnBehalfOf>();
 builder.Services.AddScoped<IdentitySeeder>();
 builder.Services.AddSingleton<IAuthorizationPolicyProvider, PermissionPolicyProvider>();
 builder.Services.AddScoped<IAuthorizationHandler, PermissionAuthorizationHandler>();
+builder.Services.AddScoped<IAuthorizationHandler, AnyPermissionAuthorizationHandler>();
 builder.Services.AddAuthorization();
 
 // Kimlik doğrulama: JWT Bearer (kısa ömürlü access token) + veritabanında özetlenmiş refresh token (Features/Auth).
@@ -96,6 +99,10 @@ builder.Services.AddSingleton<IClientIpResolver, RemoteAddressClientIpResolver>(
 builder.Services.AddSingleton<IKeyedHasher, KeyedHasher>();
 builder.Services.AddScoped<BootstrapAdminSeeder>();
 builder.Services.AddOptions<BootstrapAdminOptions>().BindConfiguration(BootstrapAdminOptions.SectionName);
+builder.Services.AddScoped<BootstrapBoardSeeder>();
+builder.Services.AddOptions<BootstrapBoardOptions>().BindConfiguration(BootstrapBoardOptions.SectionName);
+builder.Services.AddScoped<KoopApp.Api.Infrastructure.Persistence.Demo.DemoDataSeeder>();
+builder.Services.AddOptions<KoopApp.Api.Infrastructure.Persistence.Demo.DemoDataOptions>().BindConfiguration(KoopApp.Api.Infrastructure.Persistence.Demo.DemoDataOptions.SectionName);
 
 // SMS: gerçek sağlayıcı Faz 5'te. Şimdilik yalnızca geliştirme/test konsol göndericisi; diğer ortamlarda hiçbiri kayıtlı değilse
 // uygulama AÇILMAZ (SecurityStartupCheck) — OTP'nin sessizce hiç gitmemesi daha kötüdür.
@@ -148,7 +155,11 @@ builder.Services.AddOptions<NationalIdOptions>().BindConfiguration(NationalIdOpt
 builder.Services.AddOptions<MemberImportOptions>().BindConfiguration(MemberImportOptions.SectionName);
 builder.Services.AddSingleton<INationalIdProtector, NationalIdProtector>();
 builder.Services.AddScoped<IAuditEvents, AuditEvents>();
+builder.Services.AddScoped<IMilkPeriodLock, NoMilkPeriodLock>(); // Faz 3'te hakediş kilidiyle değişir
+builder.Services.AddScoped<ICurrentMember, CurrentMember>();
 builder.Services.AddScoped<MemberImportAnalyzer>();
+builder.Services.AddScoped<KoopApp.Api.Features.Pricing.Import.PriceImportAnalyzer>();
+builder.Services.AddScoped<KoopApp.Api.Features.Milk.Import.MilkImportAnalyzer>();
 builder.Services.AddSingleton<ImportGate>(); // uygulama genelinde eşzamanlı içe aktarma sınırı
 
 builder.Services.AddCqrs(typeof(Program).Assembly);
@@ -199,6 +210,8 @@ app.MapAccessEndpoints();
 app.MapMeEndpoints();
 app.MapMembersEndpoints();
 app.MapUsersEndpoints();
+app.MapPricingEndpoints();
+app.MapMilkEndpoints();
 
 app.Run();
 

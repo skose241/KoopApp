@@ -20,7 +20,7 @@
    * **Neden:** Teknik erişimi olan kişinin aynı zamanda para kayıtlarını değiştirebilmesi kötüye kullanıma ve hataya açık bir kapı olur.
    * **Dolaylı yollar da kapalıdır:** Admin'in mali veriye dolaylı ulaştığı işlemlere de izin verilmez (örn. açılış bakiyesi içeren Excel içe aktarma). Rol yönetimi yazılırken sunucu, Admin rolüne mali izin eklenmesini **reddetmelidir**.
    * **Hesap ele geçirmeye karşı:** Aktif hesabı olan bir kullanıcının telefonu toplu işlemlerle (Excel) değiştirilemez; telefon değişikliği ayrı ve doğrulamalı bir işlemle yapılır (OTP o telefona gittiği için telefonu değiştiren, hesabı ele geçirebilir). Ayrıntı: ilke 10.
-9. **Mali rol ataması iki adımlıdır** *(2026-12-03, kullanıcı kararı)*: İçinde en az bir **mali izin** bulunan rol "mali rol"dür (rol adına değil, izin içeriğine bakılır; bugünkü matrise göre Çiftçi dışındaki Çalışan, Kasiyer, Muhasebe ve Yönetim Kurulu). Admin bir kişiye mali rol atamayı **önerir**; atama ancak bir **Yönetim Kurulu** üyesi onaylayınca geçerli olur. Kurul reddedebilir, Admin bekleyen öneriyi geri çekebilir.
+9. **Mali rol ataması iki adımlıdır** *(2026-12-03, kullanıcı kararı)*: İçinde en az bir **mali izin** bulunan rol "mali rol"dür (rol adına değil, izin içeriğine bakılır; bugünkü matrise göre Çiftçi dışındaki Çalışan, Kasiyer, Muhasebe ve Yönetim Kurulu). Admin bir kişiye mali rol atamayı **önerir**; atama ancak bir **Yönetim Kurulu** üyesi onaylayınca geçerli olur. Kurul reddedebilir, Admin bekleyen öneriyi geri çekebilir. **Kurulum istisnası** *(2026-12-04, kullanıcı kararı)*: sistemde hiç aktif Yönetim Kurulu üyesi yokken ilk Kurul üyesi kurulum yapılandırmasından (`Bootstrap:Board`) öneri/onay olmadan atanır; bu atama işlem kaydına "kurulum yapılandırmasıyla atandı" olarak yazılır ve Admin ile aynı kişi olamaz. Sonraki tüm mali rol atamaları öneri + Kurul onayı kuralına tabidir. (Geliştirme ortamındaki demo verisi hesapları da rolleri doğrudan alır; demo verisi production'da açılamaz.)
    * **Admin rolü ile mali rol aynı kişide birleşemez.** Sunucu bu birleşimi hem öneri hem onay anında reddeder.
    * Mali rolün **kaldırılması** yetki azalttığı için onay beklemez; Admin doğrudan yapar.
    * **Mali izin:** başkalarının mali verisini gören ya da değiştiren izinler: süt, sözleşme/fiyat girişi, alışveriş/borç, hakediş, mali raporlar, açılış bakiyesi ve Excel içe aktarma. **Yalnızca kendi kaydı (👤) kapsamındaki izinler ve fiyatları görme mali izin sayılmaz.** Hangi iznin mali olduğu izin kataloğunda işaretlenir ve testle bu belgeye bağlanır.
@@ -53,7 +53,7 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Üye bilgilerini görüntüleme | 👤 | ✅ | ✅ ¹ | ✅ | ✅ | ✅ |
 | Üye ekleme/düzenleme | | | | ✅ | | ✅ |
-| Excel'den üye içe aktarma ⁵ | | | | ✅ | | |
+| Excel'den içe aktarma (üye listesi, fiyat geçmişi, geçmiş süt kayıtları) ⁵ | | | | ✅ | | |
 | Üyeyi pasifleştirme | | | | | ✅ | ✅ |
 | Telefon numarasını değiştirme ⁶ | | ✅ | | ✅ | | |
 | Kullanıcı ve rol yönetimi ⁷ | | | | | | ✅ |
@@ -71,8 +71,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Süt kayıtlarını görüntüleme | 👤 | ✅ | | ✅ | ✅ | |
 | Günlük süt kaydı girme | | ✅ | | | | |
-| Kendi girdiği süt kaydını **aynı gün içinde** düzeltme | | ✅ | | | | |
-| Herhangi bir süt kaydını düzeltme (kilitli olmayan aylarda) | | | | ✅ | | |
+| Kendi girdiği süt kaydını **aynı gün içinde** düzeltme veya silme | | ✅ | | | | |
+| Herhangi bir süt kaydını ekleme (geçmiş tarihli dahil), düzeltme veya silme (kilitli olmayan aylarda) | | | | ✅ | | |
 
 ### Sözleşme, fiyat ve hizmet dönemleri
 

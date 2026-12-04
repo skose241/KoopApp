@@ -21,14 +21,16 @@ internal static partial class XlsxSafetyInspector
     public const long MaxUncompressedBytes = 20L * 1024 * 1024;
 
     // Başlık satırı ilk 30 satırda aranabilir; veri satırı sınırının üstüne bu pay tanınır.
-    public const int MaxDimensionRows = MemberImportOptions.MaxRows + 30;
+    public const int HeaderAllowance = 30;
+    public const int MaxDimensionRows = MemberImportOptions.MaxRows + HeaderAllowance;
 
     private const int DimensionProbeBytes = 16 * 1024;
 
     [GeneratedRegex("""<dimension\s+ref="[A-Za-z]*\d*(?::[A-Za-z]*(?<row>\d+))?"\s*/?>""", RegexOptions.CultureInvariant)]
     private static partial Regex DimensionPattern();
 
-    public static void Inspect(Stream content)
+    /// <param name="maxDataRows">İçe aktarmanın izin verdiği en fazla veri satırı (üye listesi 5.000; süt kayıtları daha çok olabilir).</param>
+    public static void Inspect(Stream content, int maxDataRows = MemberImportOptions.MaxRows)
     {
         if (content.CanSeek)
         {
@@ -40,7 +42,7 @@ internal static partial class XlsxSafetyInspector
         {
             zip = new ZipArchive(content, ZipArchiveMode.Read, leaveOpen: true);
         }
-        catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or IOException)
+        catch (Exception ex) when (ex is InvalidDataException or NotSupportedException or IOException or ArgumentOutOfRangeException)
         {
             throw Unreadable();
         }
@@ -49,7 +51,7 @@ internal static partial class XlsxSafetyInspector
         {
             try
             {
-                InspectArchive(zip);
+                InspectArchive(zip, maxDataRows);
             }
             catch (InvalidDataException)
             {
@@ -63,8 +65,9 @@ internal static partial class XlsxSafetyInspector
         }
     }
 
-    private static void InspectArchive(ZipArchive zip)
+    private static void InspectArchive(ZipArchive zip, int maxDataRows)
     {
+        var maxDimensionRows = maxDataRows + HeaderAllowance;
         // (1) Bildirilen değerler.
         if (zip.Entries.Count > MaxEntries)
         {
@@ -91,10 +94,10 @@ internal static partial class XlsxSafetyInspector
             var read = ReadUpTo(stream, buffer);
             var match = DimensionPattern().Match(Encoding.UTF8.GetString(buffer, 0, read));
             if (match.Success && match.Groups["row"].Success
-                && long.TryParse(match.Groups["row"].Value, out var lastRow) && lastRow > MaxDimensionRows)
+                && long.TryParse(match.Groups["row"].Value, out var lastRow) && lastRow > maxDimensionRows)
             {
                 throw new BadRequestException(
-                    $"Sayfa çok büyük: en fazla {MemberImportOptions.MaxRows} satır olabilir (dosyada {lastRow} satıra kadar alan bildirilmiş).");
+                    $"Sayfa çok büyük: en fazla {maxDataRows} satır olabilir (dosyada {lastRow} satıra kadar alan bildirilmiş).");
             }
         }
 
@@ -141,10 +144,10 @@ internal static partial class XlsxSafetyInspector
             {
                 while (xml.Read())
                 {
-                    if (xml.NodeType == XmlNodeType.Element && xml.LocalName == "row" && ++rowCount > MaxDimensionRows)
+                    if (xml.NodeType == XmlNodeType.Element && xml.LocalName == "row" && ++rowCount > maxDimensionRows)
                     {
                         throw new BadRequestException(
-                            $"Sayfa çok büyük: en fazla {MemberImportOptions.MaxRows} satır olabilir (dosyada {MaxDimensionRows} satırdan fazla satır var).");
+                            $"Sayfa çok büyük: en fazla {maxDataRows} satır olabilir (dosyada {maxDimensionRows} satırdan fazla satır var).");
                     }
                 }
             }
