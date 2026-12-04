@@ -80,7 +80,7 @@ internal sealed class CorrectMilkRecordHandler(
         var record = await db.MilkRecords.SingleOrDefaultAsync(r => r.Id == command.Id && r.DeletedAtUtc == null, cancellationToken);
         if (record is null)
         {
-            return Outcome<MilkRecordDto>.Fail(ApiFailure.NotFound("Süt kaydı bulunamadı."));
+            return Outcome<MilkRecordDto>.Fail(ApiFailure.NotFound("Süt kaydı bulunamadı.", ApiErrorCodes.MilkRecordNotFound));
         }
 
         var access = await MilkEditAccess.ResolveAsync(user, time, cancellationToken);
@@ -135,7 +135,7 @@ internal sealed class DeleteMilkRecordHandler(
         var record = await db.MilkRecords.SingleOrDefaultAsync(r => r.Id == command.Id && r.DeletedAtUtc == null, cancellationToken);
         if (record is null)
         {
-            return Outcome<bool>.Fail(ApiFailure.NotFound("Süt kaydı bulunamadı."));
+            return Outcome<bool>.Fail(ApiFailure.NotFound("Süt kaydı bulunamadı.", ApiErrorCodes.MilkRecordNotFound));
         }
 
         var access = await MilkEditAccess.ResolveAsync(user, time, cancellationToken);

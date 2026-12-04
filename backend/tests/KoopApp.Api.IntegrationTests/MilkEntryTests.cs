@@ -240,6 +240,10 @@ public class MilkEntryTests(DatabaseFixture fixture) : MilkTestBase(fixture)
 
         var noClientId = new SaveMilkBatchRequest([new MilkEntryInput(Guid.Empty, Guid.NewGuid(), Today, MilkShift.Morning, 1m)]);
         Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsJsonAsync("/api/milk/records/batch", noClientId, Web)).StatusCode);
+
+        // Boş (null) satır 500 değil 400 olmalı.
+        using var nullEntry = new StringContent("{\"entries\":[null]}", System.Text.Encoding.UTF8, "application/json");
+        Assert.Equal(HttpStatusCode.BadRequest, (await client.PostAsync("/api/milk/records/batch", nullEntry)).StatusCode);
     }
 
     [Fact]

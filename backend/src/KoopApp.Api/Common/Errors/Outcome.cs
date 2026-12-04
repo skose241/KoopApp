@@ -4,6 +4,7 @@ namespace KoopApp.Api.Common.Errors;
 public sealed record ApiFailure(int Status, string Title, string Detail, string Code)
 {
     public static ApiFailure NotFound(string detail) => new(StatusCodes.Status404NotFound, "Bulunamadı", detail, ApiErrorCodes.NotFound);
+    public static ApiFailure NotFound(string detail, string code) => new(StatusCodes.Status404NotFound, "Bulunamadı", detail, code);
 
     public static ApiFailure Conflict(string detail, string code) => new(StatusCodes.Status409Conflict, "Çakışma", detail, code);
 

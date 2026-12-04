@@ -1,3 +1,4 @@
+import { newClientId } from '../../clientId';
 import {
   Alert,
   Button,
@@ -180,7 +181,7 @@ function ShiftSheetTable({ sheet }: { sheet: ShiftSheetDto }) {
     setNetworkError(null);
     setSummary(null);
     const entries = okRows.map((r) => {
-      clientIds.current[r.memberId] ??= crypto.randomUUID();
+      clientIds.current[r.memberId] ??= newClientId();
       const p = parsed.get(r.memberId);
       return {
         clientRecordId: clientIds.current[r.memberId],

@@ -45,7 +45,9 @@ public sealed class SaveMilkBatchValidator : AbstractValidator<SaveMilkBatchComm
     public SaveMilkBatchValidator()
     {
         RuleFor(x => x.Entries).NotNull().NotEmpty().WithMessage("En az bir kayıt gerekli.")
-            .Must(e => e is null || e.Count <= MaxEntries).WithMessage($"Tek istekte en fazla {MaxEntries} kayıt gönderilebilir.");
+            .Must(e => e is null || e.Count <= MaxEntries).WithMessage($"Tek istekte en fazla {MaxEntries} kayıt gönderilebilir.")
+            // Boş (null) satır alt kurallarda atlanır ve işleyicide 500'e yol açardı; isteği baştan reddet.
+            .Must(e => e is null || e.All(x => x is not null)).WithMessage("Kayıt listesinde boş satır olamaz.");
         RuleForEach(x => x.Entries).ChildRules(entry =>
         {
             entry.RuleFor(e => e.ClientRecordId).NotEqual(Guid.Empty).WithMessage("Her kayıt bir istemci kayıt kimliği (ClientRecordId) taşımalı.");

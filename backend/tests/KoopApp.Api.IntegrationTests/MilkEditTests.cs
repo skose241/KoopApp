@@ -141,8 +141,13 @@ public class MilkEditTests(DatabaseFixture fixture) : MilkTestBase(fixture)
     }
 
     [Fact]
-    public async Task Correct_UnknownRecord_Is404()
-        => Assert.Equal(HttpStatusCode.NotFound, (await CorrectAsync(await ClientAsync(Roles.Accounting), Guid.NewGuid(), 5m)).StatusCode);
+    public async Task Correct_UnknownRecord_Is404_WithMilkRecordNotFoundCode()
+    {
+        var response = await CorrectAsync(await ClientAsync(Roles.Accounting), Guid.NewGuid(), 5m);
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        using var body = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("milk_record_not_found", body.RootElement.GetProperty("code").GetString());
+    }
 
     [Fact]
     public async Task AdminFarmerBoardCashier_CannotCorrectOrDelete()
