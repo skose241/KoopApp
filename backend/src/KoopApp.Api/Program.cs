@@ -99,6 +99,10 @@ builder.Services.AddSingleton<IClientIpResolver, RemoteAddressClientIpResolver>(
 builder.Services.AddSingleton<IKeyedHasher, KeyedHasher>();
 builder.Services.AddScoped<BootstrapAdminSeeder>();
 builder.Services.AddOptions<BootstrapAdminOptions>().BindConfiguration(BootstrapAdminOptions.SectionName);
+builder.Services.AddScoped<BootstrapBoardSeeder>();
+builder.Services.AddOptions<BootstrapBoardOptions>().BindConfiguration(BootstrapBoardOptions.SectionName);
+builder.Services.AddScoped<KoopApp.Api.Infrastructure.Persistence.Demo.DemoDataSeeder>();
+builder.Services.AddOptions<KoopApp.Api.Infrastructure.Persistence.Demo.DemoDataOptions>().BindConfiguration(KoopApp.Api.Infrastructure.Persistence.Demo.DemoDataOptions.SectionName);
 
 // SMS: gerçek sağlayıcı Faz 5'te. Şimdilik yalnızca geliştirme/test konsol göndericisi; diğer ortamlarda hiçbiri kayıtlı değilse
 // uygulama AÇILMAZ (SecurityStartupCheck) — OTP'nin sessizce hiç gitmemesi daha kötüdür.

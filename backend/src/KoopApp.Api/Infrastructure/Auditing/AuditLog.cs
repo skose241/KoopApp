@@ -67,6 +67,9 @@ public static class AuditActions
     // Kullanıcı/rol yönetimi (Technical). Değerlere TC/telefon/ad ASLA yazılmaz; yalnızca kimlikler (Guid) ve rol adı.
     public const string StaffAccountCreated = "StaffAccountCreated";
     public const string RoleAssigned = "RoleAssigned";
+
+    /// <summary>İlk Kurul üyesinin kurulum yapılandırmasıyla (öneri/onay olmadan) atanması.</summary>
+    public const string RoleAssignedByBootstrap = "RoleAssignedByBootstrap";
     public const string RoleRemoved = "RoleRemoved";
     public const string RoleProposed = "RoleProposed";
     public const string RoleProposalApproved = "RoleProposalApproved";

@@ -1,6 +1,8 @@
 using System.Reflection;
 using KoopApp.Api.Features.Auth;
 using KoopApp.Api.Features.Members.Import;
+using KoopApp.Api.Infrastructure.Persistence;
+using KoopApp.Api.Infrastructure.Persistence.Demo;
 using KoopApp.Api.Infrastructure.Sms;
 using Microsoft.Extensions.Options;
 
@@ -32,6 +34,13 @@ public sealed class SecurityStartupCheck(IServiceProvider services, IHostEnviron
                 "Production'da ortam değişkeniyle verin (Jwt__SigningKey). Değişirse tüm access token'lar geçersiz olur.");
         }
 
+        // Demo verisi yalnızca geliştirme içindir (uydurma kimlikli hesaplar yaratır): Production'da açık olamaz.
+        if (environment.IsProduction() && services.GetRequiredService<IOptions<DemoDataOptions>>().Value.Enabled)
+        {
+            throw new InvalidOperationException(
+                "Production'da 'DemoData:Enabled' açık olamaz (demo verisi yalnızca geliştirme içindir).");
+        }
+
         // Data Protection anahtarları şifresiz kalamaz (Development/Testing hariç): veritabanı sızarsa şifreli TC'ler de çözülür.
         if (!environment.IsDevelopment() && !environment.IsEnvironment("Testing"))
         {
@@ -59,6 +68,11 @@ public sealed class SecurityStartupCheck(IServiceProvider services, IHostEnviron
             throw new InvalidOperationException(
                 "Production'da 'MemberImport:ValidateNationalIdChecksum' kapalı olamaz (yalnızca geliştirme içindir).");
         }
+
+        // Kurul ile Admin aynı TC/telefonu paylaşamaz (veritabanından bağımsız yapılandırma denetimi; hata mesajı değer içermez).
+        BootstrapBoardSeeder.ValidateConfiguration(
+            services.GetRequiredService<IOptions<BootstrapBoardOptions>>().Value,
+            services.GetRequiredService<IOptions<BootstrapAdminOptions>>().Value);
 
         return Task.CompletedTask;
     }
