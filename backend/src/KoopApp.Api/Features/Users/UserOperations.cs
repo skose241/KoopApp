@@ -70,7 +70,7 @@ public static class UserProblems
             UserFailure.InvalidCode => Result(400, "Doğrulama başarısız", "Doğrulama kodu hatalı ya da süresi dolmuş. Yeni bir kod isteyebilirsiniz.", ApiErrorCodes.InvalidCode),
             UserFailure.OtpCooldown => Result(429, "Çok sık istek", "Yeni kod için lütfen biraz bekleyin.", ApiErrorCodes.OtpCooldown, seconds ?? 60),
             UserFailure.RateLimited => Result(429, "Çok sık istek", "Bu telefon için çok fazla kod istendi. Lütfen biraz bekleyip tekrar deneyin.", ApiErrorCodes.RateLimited, seconds ?? 60),
-            UserFailure.SmsUnavailable => Result(503, "SMS gönderilemedi", "Doğrulama kodu SMS ile gönderilemedi. Lütfen biraz sonra tekrar deneyin.", "sms_unavailable"),
+            UserFailure.SmsUnavailable => Result(503, "SMS gönderilemedi", "Doğrulama kodu SMS ile gönderilemedi. Lütfen biraz sonra tekrar deneyin.", ApiErrorCodes.SmsUnavailable),
             _ => throw new ArgumentOutOfRangeException(nameof(failure), failure, null),
         };
     }

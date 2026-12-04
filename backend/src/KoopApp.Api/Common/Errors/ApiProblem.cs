@@ -29,6 +29,7 @@ public static class ApiErrorCodes
     public const string ProposalNotPending = "proposal_not_pending";
     public const string RoleUnassignable = "role_unassignable";
     public const string NoNationalId = "no_national_id";
+    public const string SmsUnavailable = "sms_unavailable";
 }
 
 /// <summary>

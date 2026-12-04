@@ -291,7 +291,11 @@ export default function PhoneChangePage() {
               showIcon
               style={{ marginBottom: 16 }}
               title="Dikkat: hesap kullanımda"
-              description={`Kod doğrulanınca eski telefona "numaranız değiştirildi" SMS'i gider. Ayrıca ${holdHours} saat boyunca bu kişi "PIN'imi unuttum"u kullanamaz. Mevcut PIN çalışmaya devam eder.`}
+              description={
+                holdHours && holdHours > 0
+                  ? `Kod doğrulanınca eski telefona "numaranız değiştirildi" SMS'i gider. Ayrıca ${holdHours} saat boyunca bu kişi "PIN'imi unuttum"u kullanamaz. Mevcut PIN çalışmaya devam eder.`
+                  : `Kod doğrulanınca eski telefona "numaranız değiştirildi" SMS'i gider. Mevcut PIN çalışmaya devam eder.`
+              }
             />
           )}
           <PinInput

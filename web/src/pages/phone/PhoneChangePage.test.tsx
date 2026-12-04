@@ -158,6 +158,28 @@ describe('Telefon değiştirme sayfası', () => {
     expect(screen.queryByText(/saat boyunca/)).not.toBeInTheDocument();
   });
 
+  it('bekleme süresi 0 ise "0 saat" yazılmaz, eski telefon uyarısı kalır', async () => {
+    signInWith([Permissions.MembersPhoneChange]);
+    server.use(
+      lookup([person()]),
+      http.post(`${API}/api/users/user-1/phone-change/start`, () =>
+        HttpResponse.json({
+          expiresAtUtc: '2099-01-01T00:00:00Z',
+          accountActivated: true,
+          passwordResetHoldHours: 0,
+        }),
+      ),
+    );
+    renderApp('/telefon-degistir');
+    const user = userEvent.setup();
+
+    await choose(user);
+    await user.type(screen.getByLabelText('Yeni cep telefonu'), PHONE);
+    await user.click(screen.getByRole('button', { name: 'Kod gönder' }));
+    expect(await screen.findByText(/eski telefona/)).toBeInTheDocument();
+    expect(screen.queryByText(/saat boyunca/)).not.toBeInTheDocument();
+  });
+
   it('geçersiz telefon sunucuya gitmeden reddedilir', async () => {
     signInWith([Permissions.MembersPhoneChange]);
     server.use(lookup([person()]));
