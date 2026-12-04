@@ -71,8 +71,8 @@
 | --- | --- | --- | --- | --- | --- | --- |
 | Süt kayıtlarını görüntüleme | 👤 | ✅ | | ✅ | ✅ | |
 | Günlük süt kaydı girme | | ✅ | | | | |
-| Kendi girdiği süt kaydını **aynı gün içinde** düzeltme | | ✅ | | | | |
-| Herhangi bir süt kaydını düzeltme (kilitli olmayan aylarda) | | | | ✅ | | |
+| Kendi girdiği süt kaydını **aynı gün içinde** düzeltme veya silme | | ✅ | | | | |
+| Herhangi bir süt kaydını ekleme (geçmiş tarihli dahil), düzeltme veya silme (kilitli olmayan aylarda) | | | | ✅ | | |
 
 ### Sözleşme, fiyat ve hizmet dönemleri
 
