@@ -24,7 +24,7 @@ describe('İzne göre menü ve sayfa erişimi', () => {
     const menu = await screen.findByRole('menu');
     expect(await within(menu).findByText('Üyeler')).toBeInTheDocument();
     expect(within(menu).getByText('Sistem Durumu')).toBeInTheDocument();
-    expect(within(menu).queryByText('Üye İçe Aktarma')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('İçe Aktarma')).not.toBeInTheDocument();
     expect(
       within(menu).queryByText('Roller ve İzinler'),
     ).not.toBeInTheDocument();
@@ -39,9 +39,7 @@ describe('İzne göre menü ve sayfa erişimi', () => {
     server.use(statusOk());
     renderApp('/');
     const menu = await screen.findByRole('menu');
-    expect(
-      await within(menu).findByText('Üye İçe Aktarma'),
-    ).toBeInTheDocument();
+    expect(await within(menu).findByText('İçe Aktarma')).toBeInTheDocument();
     expect(within(menu).getByText('Roller ve İzinler')).toBeInTheDocument();
     expect(within(menu).getByText('Üyeler')).toBeInTheDocument();
   });
@@ -71,7 +69,7 @@ describe('İzne göre menü ve sayfa erişimi', () => {
     expect(screen.getByRole('button', { name: /Çıkış/ })).toBeInTheDocument();
   });
 
-  it('Admin izin paketinde (içe aktarma izni yok) "Üye İçe Aktarma" menüde görünmez, sayfa 403 verir', async () => {
+  it('Admin izin paketinde (içe aktarma izni yok) "İçe Aktarma" menüde görünmez, sayfa 403 verir', async () => {
     // Backend kataloğundaki Admin varsayılanı: İçe aktarma yalnızca Muhasebe'de
     signInWith([
       Permissions.MembersRecordsViewAll,
@@ -84,7 +82,7 @@ describe('İzne göre menü ve sayfa erişimi', () => {
     expect(
       await within(menu).findByText('Roller ve İzinler'),
     ).toBeInTheDocument();
-    expect(within(menu).queryByText('Üye İçe Aktarma')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('İçe Aktarma')).not.toBeInTheDocument();
   });
 
   // Backend kataloğundaki varsayılan izin paketleri (kullanıcı yönetimi ile ilgili kısım)
@@ -179,5 +177,31 @@ describe('İzne göre menü ve sayfa erişimi', () => {
     const menu = await screen.findByRole('menu');
     await within(menu).findByText('Rol Önerileri');
     expect(menu.querySelector('.ant-badge')).toBeNull();
+  });
+
+  it('Süt ve fiyat menüsü izne göre: fiyat görme herkese açık, düzenleme/süt yalnızca ilgili izinle', async () => {
+    // Admin paketi: fiyatları görür, süt ve firma yönetimi görmez
+    signInWith([Permissions.PricesCurrentView, Permissions.UsersRolesManage]);
+    server.use(statusOk());
+    const first = renderApp('/');
+    let menu = await screen.findByRole('menu');
+    expect(await within(menu).findByText('Fiyatlar')).toBeInTheDocument();
+    expect(within(menu).queryByText('Firmalar')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('Süt Girişi')).not.toBeInTheDocument();
+    expect(within(menu).queryByText('Süt Kayıtları')).not.toBeInTheDocument();
+    first.unmount();
+
+    // Muhasebe paketi: hepsi
+    signInWith([
+      Permissions.PricesCurrentView,
+      Permissions.ContractsPricesManage,
+      Permissions.MilkRecordsViewAll,
+      Permissions.MilkRecordsEditAny,
+    ]);
+    renderApp('/');
+    menu = await screen.findByRole('menu');
+    expect(await within(menu).findByText('Firmalar')).toBeInTheDocument();
+    expect(within(menu).getByText('Süt Girişi')).toBeInTheDocument();
+    expect(within(menu).getByText('Süt Kayıtları')).toBeInTheDocument();
   });
 });

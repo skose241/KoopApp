@@ -1,6 +1,10 @@
 import {
   AuditOutlined,
+  BankOutlined,
   CloudServerOutlined,
+  EditOutlined,
+  LineChartOutlined,
+  TableOutlined,
   LogoutOutlined,
   PhoneOutlined,
   SafetyCertificateOutlined,
@@ -47,10 +51,34 @@ const navItems: NavItem[] = [
     ],
   },
   {
-    key: '/uyeler/ice-aktar',
+    key: '/ice-aktar',
     icon: <UploadOutlined />,
-    label: 'Üye İçe Aktarma',
+    label: 'İçe Aktarma',
     anyOf: [Permissions.MembersRecordsImport],
+  },
+  {
+    key: '/fiyatlar',
+    icon: <LineChartOutlined />,
+    label: 'Fiyatlar',
+    anyOf: [Permissions.PricesCurrentView],
+  },
+  {
+    key: '/firmalar',
+    icon: <BankOutlined />,
+    label: 'Firmalar',
+    anyOf: [Permissions.ContractsPricesManage],
+  },
+  {
+    key: '/sut-girisi',
+    icon: <EditOutlined />,
+    label: 'Süt Girişi',
+    anyOf: [Permissions.MilkRecordsCreate, Permissions.MilkRecordsEditAny],
+  },
+  {
+    key: '/sut-kayitlari',
+    icon: <TableOutlined />,
+    label: 'Süt Kayıtları',
+    anyOf: [Permissions.MilkRecordsViewAll],
   },
   {
     key: '/roller',
@@ -120,7 +148,7 @@ export default function AppLayout() {
       ),
     }));
 
-  // Ana sayfa ("/") Sistem Durumu'nu gösterir. "/uyeler" ile "/uyeler/ice-aktar" iç içe olduğundan
+  // Ana sayfa ("/") Sistem Durumu'nu gösterir. İç içe adresler olabileceğinden
   // en uzun eşleşen menü anahtarı seçilir.
   const selectedKey =
     pathname === '/'

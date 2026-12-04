@@ -1,6 +1,6 @@
 import { Spin } from 'antd';
 import { lazy, Suspense } from 'react';
-import { Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { Permissions } from './auth/permissions';
 import RequireAuth from './auth/RequireAuth';
 import RequirePermission from './auth/RequirePermission';
@@ -13,7 +13,11 @@ const LoginPage = lazy(() => import('./pages/login/LoginPage'));
 const ActivationPage = lazy(() => import('./pages/login/ActivationPage'));
 const PasswordResetPage = lazy(() => import('./pages/login/PasswordResetPage'));
 const MembersPage = lazy(() => import('./pages/members/MembersPage'));
-const MemberImportPage = lazy(() => import('./pages/members/MemberImportPage'));
+const ImportPage = lazy(() => import('./pages/imports/ImportPage'));
+const PricesPage = lazy(() => import('./pages/prices/PricesPage'));
+const SuppliersPage = lazy(() => import('./pages/suppliers/SuppliersPage'));
+const MilkEntryPage = lazy(() => import('./pages/milk/MilkEntryPage'));
+const MilkRecordsPage = lazy(() => import('./pages/milk/MilkRecordsPage'));
 const RolesPage = lazy(() => import('./pages/roles/RolesPage'));
 const UsersPage = lazy(() => import('./pages/users/UsersPage'));
 const RoleProposalsPage = lazy(
@@ -55,11 +59,54 @@ export default function App() {
                 </RequirePermission>
               }
             />
+            {/* Eski adres: üye içe aktarma artık Excel İçe Aktarma sayfasının ilk sekmesi */}
             <Route
               path="uyeler/ice-aktar"
+              element={<Navigate to="/ice-aktar" replace />}
+            />
+            <Route
+              path="ice-aktar"
               element={
                 <RequirePermission anyOf={[Permissions.MembersRecordsImport]}>
-                  <MemberImportPage />
+                  <ImportPage />
+                </RequirePermission>
+              }
+            />
+            {/* Fiyatları görmek herkese açık; düzenleme düğmeleri sayfa içinde izne göre gelir */}
+            <Route
+              path="fiyatlar"
+              element={
+                <RequirePermission anyOf={[Permissions.PricesCurrentView]}>
+                  <PricesPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="firmalar"
+              element={
+                <RequirePermission anyOf={[Permissions.ContractsPricesManage]}>
+                  <SuppliersPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="sut-girisi"
+              element={
+                <RequirePermission
+                  anyOf={[
+                    Permissions.MilkRecordsCreate,
+                    Permissions.MilkRecordsEditAny,
+                  ]}
+                >
+                  <MilkEntryPage />
+                </RequirePermission>
+              }
+            />
+            <Route
+              path="sut-kayitlari"
+              element={
+                <RequirePermission anyOf={[Permissions.MilkRecordsViewAll]}>
+                  <MilkRecordsPage />
                 </RequirePermission>
               }
             />
